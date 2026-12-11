@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Garantías extendidas</title>
+  <link rel="stylesheet" href="/style.css">
+  <meta name="theme-color" content="#0d1117">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  <style>
+    :root { --gx: #e3b341; --gx-glow: rgba(227,179,65,.14); }
+    body { padding-bottom: 110px; }
+
+    .gx-header {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(13,17,23,.92); backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--borde);
+    }
+    .gx-header-inner {
+      max-width: 900px; margin: 0 auto; height: 58px; padding: 0 16px;
+      display: flex; align-items: center; gap: 12px;
+    }
+    .gx-back {
+      color: var(--texto-suave); text-decoration: none; font-weight: 600; font-size: .9rem;
+      padding: 7px 12px; border: 1px solid var(--borde); border-radius: 8px; background: var(--surface-2);
+    }
+    .gx-title { font-size: 1.05rem; font-weight: 800; }
+    .gx-title span { color: var(--gx); }
+
+    .gx-main { max-width: 900px; margin: 0 auto; padding: 18px 16px; display: flex; flex-direction: column; gap: 16px; }
+
+    .gx-periodos { display: flex; gap: 8px; flex-wrap: wrap; }
+    .gx-chip {
+      border: 1px solid var(--borde); background: var(--surface-2); color: var(--texto);
+      border-radius: 999px; padding: 7px 14px; font-size: .85rem; font-weight: 600; cursor: pointer; font-family: inherit;
+    }
+    .gx-chip.active { background: var(--gx); border-color: var(--gx); color: #1a1a1a; }
+
+    .gx-card {
+      background: var(--surface); border: 1px solid var(--borde); border-radius: var(--radius);
+      padding: 16px; box-shadow: var(--sombra);
+    }
+    .gx-card h2 { font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--texto-suave); margin-bottom: 12px; }
+
+    /* Totales por vendedor */
+    .gx-vend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    @media (max-width: 480px) {
+      .gx-vcard { padding: 12px 10px 12px 13px; }
+      .gx-vnombre { font-size: .82rem; }
+      .gx-vtotal { font-size: 1.7rem; }
+      .gx-vtotal small { display: block; margin: 4px 0 0; font-size: .72rem; }
+      .gx-vsub { font-size: .72rem; }
+    }
+    .gx-vcard {
+      background: var(--surface); border: 1px solid var(--borde); border-radius: var(--radius);
+      padding: 14px; position: relative; overflow: hidden;
+    }
+    .gx-vcard::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--c); }
+    .gx-vnombre { font-weight: 700; font-size: .92rem; display: flex; align-items: center; gap: 8px; }
+    .gx-vnombre i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); display: inline-block; }
+    .gx-vtotal { font-size: 2rem; font-weight: 800; margin-top: 6px; line-height: 1; }
+    .gx-vtotal small { font-size: .8rem; font-weight: 600; color: var(--texto-suave); margin-left: 4px; }
+    .gx-vsub { color: var(--texto-suave); font-size: .78rem; margin-top: 6px; }
+    .gx-vcard.lider .gx-vnombre::after { content: '🏆'; margin-left: auto; font-size: .95rem; }
+
+    /* Gráfica */
+    .gx-chart { width: 100%; height: auto; display: block; }
+    .gx-chart text { fill: var(--texto-suave); font-size: 10px; font-family: inherit; }
+    .gx-chart .tot { fill: var(--texto); font-weight: 700; }
+    .gx-legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; font-size: .8rem; color: var(--texto-suave); }
+    .gx-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .gx-legend i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); display: inline-block; }
+
+    /* Listado */
+    .gx-dia { margin-top: 6px; }
+    .gx-dia + .gx-dia { margin-top: 16px; }
+    .gx-dia-head { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: .9rem; padding-bottom: 6px; border-bottom: 1px solid var(--borde); }
+    .gx-dia-head span { color: var(--texto-suave); font-weight: 600; font-size: .8rem; }
+    .gx-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px dashed var(--borde); }
+    .gx-row:last-child { border-bottom: 0; }
+    .gx-pill { flex: none; font-size: .75rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; color: #0d1117; background: var(--c); }
+    .gx-row-body { flex: 1; min-width: 0; }
+    .gx-row-main { font-weight: 700; }
+    .gx-row-nota { color: var(--texto-suave); font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .gx-del { flex: none; background: none; border: 1px solid transparent; color: var(--texto-suave); border-radius: 8px; padding: 6px 8px; cursor: pointer; font-size: .95rem; }
+    .gx-del:hover { border-color: var(--rojo); color: var(--rojo); }
+    .gx-vacio { text-align: center; color: var(--texto-suave); padding: 22px 0; font-size: .9rem; }
+
+    /* Botón flotante */
+    .gx-fab {
+      position: fixed; right: 18px; bottom: 22px; z-index: 60;
+      width: 62px; height: 62px; border-radius: 50%; border: 0; cursor: pointer;
+      background: linear-gradient(145deg, #f2c75c, #d49a1f); color: #1a1a1a;
+      font-size: 2rem; font-weight: 400; line-height: 1;
+      box-shadow: 0 8px 24px rgba(227,179,65,.35), 0 2px 8px rgba(0,0,0,.6);
+      transition: transform .15s;
+    }
+    .gx-fab:active { transform: scale(.93); }
+
+    /* Modal */
+    .gx-overlay { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,.6); display: none; align-items: flex-end; justify-content: center; }
+    .gx-overlay.open { display: flex; }
+    .gx-sheet {
+      width: 100%; max-width: 460px; background: var(--surface); border: 1px solid var(--borde);
+      border-radius: 18px 18px 0 0; padding: 18px 18px 26px; animation: fadeInUp .25s var(--ease) both;
+      max-height: 92vh; overflow-y: auto;
+    }
+    @media (min-width: 600px) { .gx-overlay { align-items: center; } .gx-sheet { border-radius: 18px; } }
+    .gx-sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .gx-sheet-head h3 { font-size: 1.05rem; }
+    .gx-x { background: var(--surface-2); border: 1px solid var(--borde); color: var(--texto); border-radius: 8px; width: 34px; height: 34px; cursor: pointer; }
+    .gx-label { display: block; font-size: .78rem; font-weight: 700; color: var(--texto-suave); margin: 12px 0 6px; text-transform: uppercase; letter-spacing: .04em; }
+    .gx-vsel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .gx-vbtn {
+      border: 1px solid var(--borde); background: var(--surface-2); color: var(--texto); font-family: inherit;
+      border-radius: 10px; padding: 12px 6px; font-weight: 700; font-size: .88rem; cursor: pointer;
+    }
+    .gx-vbtn.active { border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c); background: color-mix(in srgb, var(--c) 18%, var(--surface-2)); }
+    .gx-input {
+      width: 100%; background: var(--bg); border: 1px solid var(--borde); color: var(--texto);
+      border-radius: 10px; padding: 12px; font-size: 1rem; font-family: inherit;
+    }
+    .gx-input:focus { outline: none; border-color: var(--gx); }
+    .gx-codigo { letter-spacing: .4em; text-align: center; font-size: 1.3rem; font-weight: 700; }
+    .gx-stepper { display: flex; align-items: center; gap: 10px; }
+    .gx-stepper button { width: 48px; height: 48px; border-radius: 12px; border: 1px solid var(--borde); background: var(--surface-2); color: var(--texto); font-size: 1.4rem; cursor: pointer; }
+    .gx-stepper input { text-align: center; font-size: 1.4rem; font-weight: 800; }
+    .gx-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .gx-submit {
+      width: 100%; margin-top: 18px; padding: 14px; border: 0; border-radius: 12px; cursor: pointer;
+      background: var(--gx); color: #1a1a1a; font-weight: 800; font-size: 1rem; font-family: inherit;
+    }
+    .gx-submit:disabled { opacity: .5; cursor: default; }
+    .gx-msg { min-height: 1.2em; margin-top: 10px; font-size: .85rem; text-align: center; }
+    .gx-msg.err { color: var(--rojo); }
+    .gx-msg.ok { color: var(--verde); }
+    .gx-quien { display: flex; align-items: center; justify-content: space-between; background: var(--surface-2); border-radius: 10px; padding: 10px 12px; font-weight: 700; }
+    .gx-quien button { background: none; border: 0; color: var(--azul); font-weight: 600; cursor: pointer; font-family: inherit; }
+  </style>
+</head>
+<body>
+
+  <header class="gx-header">
+    <div class="gx-header-inner">
+      <a class="gx-back" href="/">← Catálogo</a>
+      <div class="gx-title">🛡️ Garantías <span>extendidas</span></div>
+    </div>
+  </header>
+
+  <main class="gx-main">
+    <div class="gx-periodos" id="periodos">
+      <button class="gx-chip" data-p="hoy">Hoy</button>
+      <button class="gx-chip" data-p="7">7 días</button>
+      <button class="gx-chip active" data-p="mes">Este mes</button>
+      <button class="gx-chip" data-p="mesant">Mes anterior</button>
+    </div>
+
+    <div class="gx-vend" id="vendCards"></div>
+
+    <section class="gx-card">
+      <h2 id="chartTitulo">Garantías por día</h2>
+      <div id="chart"></div>
+      <div class="gx-legend" id="legend"></div>
+    </section>
+
+    <section class="gx-card">
+      <h2>Registro</h2>
+      <div id="lista"><div class="gx-vacio">Cargando…</div></div>
+    </section>
+  </main>
+
+  <button class="gx-fab" id="fab" title="Anotar garantías">＋</button>
+
+  <div class="gx-overlay" id="overlay">
+    <div class="gx-sheet" id="sheet"></div>
+  </div>
+
+<script>
+const COLORES = ['#79c0ff', '#f0883e', '#3fb950', '#bc8cff', '#f778ba', '#e3b341'];
+const TZ = 'America/Santiago';
+const hoyStr = () => new Date().toLocaleDateString('en-CA', { timeZone: TZ });
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pesos = n => '$' + Number(n).toLocaleString('es-CL');
+
+let vendedores = [];
+let registros = [];
+let periodo = 'mes';
+let sesion = null; // { vendedor, codigo } tras validar el código (solo en memoria)
+
+function sumarDias(fecha, n) {
+  const d = new Date(fecha + 'T12:00:00Z');
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+function rango(p) {
+  const hoy = hoyStr();
+  if (p === 'hoy') return [hoy, hoy];
+  if (p === '7') return [sumarDias(hoy, -6), hoy];
+  const [a, m] = hoy.split('-').map(Number);
+  if (p === 'mes') return [`${a}-${String(m).padStart(2, '0')}-01`, hoy];
+  const am = m === 1 ? a - 1 : a, mm = m === 1 ? 12 : m - 1;
+  const fin = sumarDias(`${a}-${String(m).padStart(2, '0')}-01`, -1);
+  return [`${am}-${String(mm).padStart(2, '0')}-01`, fin];
+}
+const colorDe = id => COLORES[Math.max(0, vendedores.findIndex(v => v.id === id)) % COLORES.length];
+const nombreDe = id => vendedores.find(v => v.id === id)?.nombre || '?';
+
+function fechaLarga(f) {
+  const hoy = hoyStr();
+  if (f === hoy) return 'Hoy';
+  if (f === sumarDias(hoy, -1)) return 'Ayer';
+  const d = new Date(f + 'T12:00:00Z');
+  const t = d.toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+async function cargar() {
+  // Se trae el mes anterior completo + este mes: alcanza para todos los filtros.
+  const desde = rango('mesant')[0];
+  try {
+    const r = await fetch(`/api/garantias?desde=${desde}`);
+    const d = await r.json();
+    vendedores = d.vendedores || [];
+    registros = d.registros || [];
+  } catch {
+    $('lista').innerHTML = '<div class="gx-vacio">No se pudo cargar. Revisá la conexión.</div>';
+    return;
+  }
+  render();
+}
+
+function render() {
+  const [desde, hasta] = rango(periodo);
+  const enRango = registros.filter(r => r.fecha >= desde && r.fecha <= hasta);
+  const hoy = hoyStr();
+
+  // ── Tarjetas por vendedor ──
+  const tot = id => enRango.filter(r => r.vendedor_id === id).reduce((s, r) => s + r.cantidad, 0);
+  const monto = id => enRango.filter(r => r.vendedor_id === id).reduce((s, r) => s + (r.monto || 0), 0);
+  const deHoy = id => registros.filter(r => r.vendedor_id === id && r.fecha === hoy).reduce((s, r) => s + r.cantidad, 0);
+  const max = Math.max(0, ...vendedores.map(v => tot(v.id)));
+  $('vendCards').innerHTML = vendedores.map(v => {
+    const t = tot(v.id), m = monto(v.id);
+    return `
+      <div class="gx-vcard ${t > 0 && t === max ? 'lider' : ''}" style="--c:${colorDe(v.id)}">
+        <div class="gx-vnombre"><i></i>${esc(v.nombre)}</div>
+        <div class="gx-vtotal">${t}<small>${t === 1 ? 'garantía' : 'garantías'}</small></div>
+        <div class="gx-vsub">Hoy: ${deHoy(v.id)}${m ? ` · ${pesos(m)}` : ''}</div>
+      </div>`;
+  }).join('');
+
+  // ── Gráfica: barras apiladas por día ──
+  const nDias = periodo === 'hoy' ? 7 : Math.min(31, Math.round((Date.parse(hasta) - Date.parse(desde)) / 864e5) + 1);
+  const ini = periodo === 'hoy' ? sumarDias(hoy, -6) : desde;
+  const dias = Array.from({ length: nDias }, (_, i) => sumarDias(ini, i));
+  $('chartTitulo').textContent = periodo === 'hoy' ? 'Garantías por día · últimos 7 días' : 'Garantías por día';
+  const porDia = dias.map(f => vendedores.map(v =>
+    registros.filter(r => r.fecha === f && r.vendedor_id === v.id).reduce((s, r) => s + r.cantidad, 0)));
+  const maxDia = Math.max(1, ...porDia.map(a => a.reduce((s, n) => s + n, 0)));
+  const W = 340, H = 170, pl = 22, pb = 22, pt = 14;
+  const anchoBarra = (W - pl) / nDias;
+  const esc_y = v => (H - pb - pt) * v / maxDia;
+  let svg = `<svg class="gx-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Garantías por día">`;
+  [0, .5, 1].forEach(f => {
+    const y = H - pb - (H - pb - pt) * f;
+    svg += `<line x1="${pl}" x2="${W}" y1="${y}" y2="${y}" stroke="#30363d" stroke-dasharray="${f ? '3 3' : ''}"/>`;
+    svg += `<text x="${pl - 4}" y="${y + 3}" text-anchor="end">${Math.round(maxDia * f)}</text>`;
+  });
+  dias.forEach((f, i) => {
+    const x = pl + i * anchoBarra + anchoBarra * .18, w = anchoBarra * .64;
+    let y = H - pb;
+    porDia[i].forEach((n, k) => {
+      if (!n) return;
+      const h = esc_y(n);
+      y -= h;
+      svg += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="${COLORES[k % COLORES.length]}"><title>${esc(vendedores[k].nombre)}: ${n}</title></rect>`;
+    });
+    const total = porDia[i].reduce((s, n) => s + n, 0);
+    if (total && nDias <= 16) svg += `<text class="tot" x="${x + w / 2}" y="${y - 3}" text-anchor="middle">${total}</text>`;
+    const cada = nDias > 16 ? 5 : nDias > 8 ? 2 : 1;
+    if (i % cada === 0 || i === nDias - 1) {
+      const [, , dd] = f.split('-');
+      svg += `<text x="${x + w / 2}" y="${H - 7}" text-anchor="middle" ${f === hoy ? 'class="tot"' : ''}>${Number(dd)}</text>`;
+    }
+  });
+  svg += '</svg>';
+  $('chart').innerHTML = svg;
+  $('legend').innerHTML = vendedores.map(v => `<span style="--c:${colorDe(v.id)}"><i></i>${esc(v.nombre)}</span>`).join('');
+
+  // ── Listado por día ──
+  if (!enRango.length) {
+    $('lista').innerHTML = '<div class="gx-vacio">Todavía no hay garantías anotadas en este período.<br>Usá el botón ＋ para anotar.</div>';
+    return;
+  }
+  const fechas = [...new Set(enRango.map(r => r.fecha))].sort().reverse();
+  $('lista').innerHTML = fechas.map(f => {
+    const del = enRango.filter(r => r.fecha === f);
+    const t = del.reduce((s, r) => s + r.cantidad, 0);
+    return `
+      <div class="gx-dia">
+        <div class="gx-dia-head">${fechaLarga(f)} <span>${t} ${t === 1 ? 'garantía' : 'garantías'}</span></div>
+        ${del.map(r => `
+          <div class="gx-row">
+            <span class="gx-pill" style="--c:${colorDe(r.vendedor_id)}">${esc(nombreDe(r.vendedor_id))}</span>
+            <div class="gx-row-body">
+              <div class="gx-row-main">${r.cantidad} ${r.cantidad === 1 ? 'garantía' : 'garantías'}${r.monto ? ` · ${pesos(r.monto)}` : ''}</div>
+              ${r.nota ? `<div class="gx-row-nota">${esc(r.nota)}</div>` : ''}
+            </div>
+            <button class="gx-del" data-id="${r.id}" title="Borrar">🗑</button>
+          </div>`).join('')}
+      </div>`;
+  }).join('');
+  $('lista').querySelectorAll('.gx-del').forEach(b => b.addEventListener('click', () => abrirBorrar(Number(b.dataset.id))));
+}
+
+// ══ Modal ══
+const abrir = html => { $('sheet').innerHTML = html; $('overlay').classList.add('open'); };
+const cerrar = () => $('overlay').classList.remove('open');
+$('overlay').addEventListener('click', e => { if (e.target.id === 'overlay') cerrar(); });
+
+function cabecera(t) {
+  return `<div class="gx-sheet-head"><h3>${t}</h3><button class="gx-x" onclick="cerrar()">✕</button></div>`;
+}
+function selectorVendedor(sel) {
+  return `<div class="gx-vsel">${vendedores.map(v => `
+    <button type="button" class="gx-vbtn ${sel === v.id ? 'active' : ''}" data-v="${v.id}" style="--c:${colorDe(v.id)}">${esc(v.nombre)}</button>`).join('')}</div>`;
+}
+
+// Paso 1: vendedor + código
+function abrirLogin() {
+  if (sesion) return abrirFormulario();
+  let elegido = Number(localStorage.getItem('gx-vendedor')) || null;
+  if (!vendedores.some(v => v.id === elegido)) elegido = null;
+  abrir(`
+    ${cabecera('🔐 Ingresar')}
+    <label class="gx-label">¿Quién vendió?</label>
+    ${selectorVendedor(elegido)}
+    <label class="gx-label" for="codigo">Código de vendedor</label>
+    <input class="gx-input gx-codigo" id="codigo" type="password" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="••••••">
+    <button class="gx-submit" id="btnEntrar">Entrar</button>
+    <div class="gx-msg" id="msg"></div>`);
+  const marcar = () => $('sheet').querySelectorAll('.gx-vbtn').forEach(b => b.classList.toggle('active', Number(b.dataset.v) === elegido));
+  $('sheet').querySelectorAll('.gx-vbtn').forEach(b => b.addEventListener('click', () => { elegido = Number(b.dataset.v); marcar(); $('codigo').focus(); }));
+  const entrar = async () => {
+    const codigo = $('codigo').value.trim();
+    if (!elegido) return msg('Elegí quién vendió', 'err');
+    if (!codigo) return msg('Ingresá tu código', 'err');
+    $('btnEntrar').disabled = true;
+    try {
+      const r = await fetch('/api/garantias/validar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ vendedorId: elegido, codigo }) });
+      const d = await r.json();
+      if (!r.ok) { msg(d.error || 'Código incorrecto', 'err'); $('codigo').value = ''; return; }
+      sesion = { vendedor: d.vendedor, codigo };
+      try { localStorage.setItem('gx-vendedor', String(elegido)); } catch {}
+      abrirFormulario();
+    } catch { msg('Error de red', 'err'); }
+    finally { if ($('btnEntrar')) $('btnEntrar').disabled = false; }
+  };
+  $('btnEntrar').addEventListener('click', entrar);
+  $('codigo').addEventListener('keydown', e => { if (e.key === 'Enter') entrar(); });
+  setTimeout(() => (elegido ? $('codigo') : null)?.focus(), 150);
+}
+
+// Paso 2: anotar
+function abrirFormulario() {
+  const v = sesion.vendedor;
+  abrir(`
+    ${cabecera('🛡️ Anotar garantías')}
+    <div class="gx-quien" style="border-left:4px solid ${colorDe(v.id)}">${esc(v.nombre)} <button id="btnSalir">Cambiar</button></div>
+    <label class="gx-label">Cantidad</label>
+    <div class="gx-stepper">
+      <button type="button" id="menos">−</button>
+      <input class="gx-input" id="cantidad" type="number" inputmode="numeric" min="1" max="100" value="1">
+      <button type="button" id="mas">+</button>
+    </div>
+    <div class="gx-row2">
+      <div>
+        <label class="gx-label" for="fecha">Fecha</label>
+        <input class="gx-input" id="fecha" type="date" value="${hoyStr()}" max="${hoyStr()}">
+      </div>
+      <div>
+        <label class="gx-label" for="monto">Monto (opcional)</label>
+        <input class="gx-input" id="monto" inputmode="numeric" placeholder="$0">
+      </div>
+    </div>
+    <label class="gx-label" for="nota">Nota (opcional)</label>
+    <input class="gx-input" id="nota" maxlength="200" placeholder="Ej: TV 55&quot; Samsung, 2 años">
+    <button class="gx-submit" id="btnGuardar">Guardar</button>
+    <div class="gx-msg" id="msg"></div>`);
+  const cant = $('cantidad');
+  $('menos').onclick = () => { cant.value = Math.max(1, (parseInt(cant.value, 10) || 1) - 1); };
+  $('mas').onclick = () => { cant.value = Math.min(100, (parseInt(cant.value, 10) || 0) + 1); };
+  $('monto').addEventListener('input', e => {
+    const n = e.target.value.replace(/\D/g, '');
+    e.target.value = n ? '$' + Number(n).toLocaleString('es-CL') : '';
+  });
+  $('btnSalir').onclick = () => { sesion = null; abrirLogin(); };
+  $('btnGuardar').onclick = async () => {
+    $('btnGuardar').disabled = true;
+    try {
+      const r = await fetch('/api/garantias', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          vendedorId: v.id, codigo: sesion.codigo, fecha: $('fecha').value,
+          cantidad: cant.value, monto: $('monto').value.replace(/\D/g, ''), nota: $('nota').value,
+        }),
+      });
+      const d = await r.json();
+      if (!r.ok) {
+        if (r.status === 401) sesion = null;
+        return msg(d.error || 'No se pudo guardar', 'err');
+      }
+      registros.unshift(d.registro);
+      render();
+      msg(`✓ ${d.registro.cantidad} ${d.registro.cantidad === 1 ? 'garantía anotada' : 'garantías anotadas'}`, 'ok');
+      cant.value = 1; $('monto').value = ''; $('nota').value = '';
+      setTimeout(cerrar, 900);
+    } catch { msg('Error de red', 'err'); }
+    finally { if ($('btnGuardar')) $('btnGuardar').disabled = false; }
+  };
+}
+
+// Borrar: pide el código del vendedor que la anotó
+function abrirBorrar(id) {
+  const r = registros.find(x => x.id === id);
+  if (!r) return;
+  const borrar = async codigo => {
+    const res = await fetch(`/api/garantias/${id}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ codigo }) });
+    const d = await res.json();
+    if (!res.ok) return msg(d.error || 'No se pudo borrar', 'err');
+    registros = registros.filter(x => x.id !== id);
+    render();
+    cerrar();
+  };
+  abrir(`
+    ${cabecera('🗑 Borrar registro')}
+    <p style="color:var(--texto-suave);font-size:.9rem">${esc(nombreDe(r.vendedor_id))} · ${fechaLarga(r.fecha)} · ${r.cantidad} ${r.cantidad === 1 ? 'garantía' : 'garantías'}</p>
+    <label class="gx-label" for="codigo">Código de ${esc(nombreDe(r.vendedor_id))}</label>
+    <input class="gx-input gx-codigo" id="codigo" type="password" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="••••••">
+    <button class="gx-submit" id="btnBorrar" style="background:var(--rojo);color:#fff">Borrar</button>
+    <div class="gx-msg" id="msg"></div>`);
+  if (sesion && sesion.vendedor.id === r.vendedor_id) $('codigo').value = sesion.codigo;
+  $('btnBorrar').onclick = () => borrar($('codigo').value.trim()).catch(() => msg('Error de red', 'err'));
+}
+
+function msg(t, tipo) { const m = $('msg'); if (m) { m.textContent = t; m.className = `gx-msg ${tipo || ''}`; } }
+
+$('fab').addEventListener('click', abrirLogin);
+$('periodos').querySelectorAll('.gx-chip').forEach(b => b.addEventListener('click', () => {
+  periodo = b.dataset.p;
+  $('periodos').querySelectorAll('.gx-chip').forEach(x => x.classList.toggle('active', x === b));
+  render();
+}));
+cargar();
+</script>
+</body>
+</html>

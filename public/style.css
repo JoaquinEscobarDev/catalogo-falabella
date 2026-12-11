@@ -1578,3 +1578,24 @@ main {
 }
 .subcat-chip.active { background: var(--amarillo); border-color: var(--amarillo); color: #1a1a1a; }
 .subcat-n { opacity: .7; font-weight: 700; margin-left: 2px; }
+
+/* ══════════════════════════════════════════
+   BOTÓN GARANTÍAS EXTENDIDAS (portada)
+══════════════════════════════════════════ */
+.gext-btn {
+  display: flex; align-items: center; gap: 14px; margin-top: 14px;
+  padding: 16px 18px; border-radius: var(--radius); text-decoration: none; color: var(--texto);
+  background: linear-gradient(135deg, rgba(227,179,65,.16), rgba(227,179,65,.04) 60%), var(--surface);
+  border: 1px solid rgba(227,179,65,.45); box-shadow: var(--sombra);
+  transition: transform .2s var(--ease), border-color .2s;
+}
+.gext-btn:active { transform: scale(.98); }
+@media (hover: hover) { .gext-btn:hover { border-color: var(--amarillo); transform: translateY(-2px); } }
+.gext-icon {
+  flex: none; width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center;
+  font-size: 1.6rem; background: rgba(227,179,65,.18);
+}
+.gext-texto { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.gext-titulo { font-weight: 800; font-size: 1.05rem; }
+.gext-sub { color: var(--texto-suave); font-size: .82rem; }
+.gext-flecha { flex: none; color: var(--amarillo); font-size: 1.8rem; line-height: 1; }

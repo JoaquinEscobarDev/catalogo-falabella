@@ -142,6 +142,7 @@ async function init() {
   skusGuardados = await r.json();
   renderCategorias();
   cargarEstadoRefresh();
+  cargarResumenGarantias();
   // El conteo de "Equipos con plan" llega aparte.
   cargarPlanesConnect().then(() => { if (!categoriaActiva) renderCategorias(); });
   await cargarTodo();
@@ -2269,4 +2270,20 @@ function renderGridConnect() {
   grid.innerHTML = lista.length
     ? lista.map(tarjetaConnect).join('')
     : '<div class="empty-state">Ningún equipo coincide con el filtro.</div>';
+}
+
+// ══════════════════════════════════════════
+// GARANTÍAS EXTENDIDAS (botón de la portada → /garantias)
+// ══════════════════════════════════════════
+async function cargarResumenGarantias() {
+  const sub = document.getElementById('gextSub');
+  if (!sub) return;
+  try {
+    const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
+    const r = await fetch(`/api/garantias?desde=${hoy.slice(0, 8)}01`);
+    if (!r.ok) return;
+    const { registros = [] } = await r.json();
+    const suma = lista => lista.reduce((s, x) => s + x.cantidad, 0);
+    sub.textContent = `Hoy: ${suma(registros.filter(x => x.fecha === hoy))} · Este mes: ${suma(registros)}`;
+  } catch { /* sin conexión: queda el texto por defecto */ }
 }

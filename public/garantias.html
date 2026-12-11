@@ -35,6 +35,8 @@
       border-radius: 999px; padding: 7px 14px; font-size: .85rem; font-weight: 600; cursor: pointer; font-family: inherit;
     }
     .gx-chip.active { background: var(--gx); border-color: var(--gx); color: #1a1a1a; }
+    .gx-rango { color: var(--texto-suave); font-size: .82rem; margin-top: -6px; }
+    .gx-rango b { color: var(--texto); }
 
     .gx-card {
       background: var(--surface); border: 1px solid var(--borde); border-radius: var(--radius);
@@ -151,9 +153,12 @@
     <div class="gx-periodos" id="periodos">
       <button class="gx-chip" data-p="hoy">Hoy</button>
       <button class="gx-chip" data-p="7">7 días</button>
-      <button class="gx-chip active" data-p="mes">Este mes</button>
+      <button class="gx-chip active" data-p="mes">Mes comercial</button>
+      <button class="gx-chip" data-p="pago">Período de pago</button>
       <button class="gx-chip" data-p="mesant">Mes anterior</button>
+      <button class="gx-chip" data-p="pagoant">Pago anterior</button>
     </div>
+    <div class="gx-rango" id="rangoTxt"></div>
 
     <div class="gx-vend" id="vendCards"></div>
 
@@ -197,7 +202,15 @@ function rango(p) {
   const hoy = hoyStr();
   if (p === 'hoy') return [hoy, hoy];
   if (p === '7') return [sumarDias(hoy, -6), hoy];
-  const [a, m] = hoy.split('-').map(Number);
+  const [a, m, d] = hoy.split('-').map(Number);
+  // Período de pago: del 15 de un mes al 14 del siguiente.
+  if (p === 'pago' || p === 'pagoant') {
+    const ym = (y, mo) => { const t = new Date(Date.UTC(y, mo - 1, 15)); return t.toISOString().slice(0, 10); };
+    const inicio = d >= 15 ? ym(a, m) : ym(a, m - 1);
+    if (p === 'pago') return [inicio, hoy];
+    const [ia, im] = inicio.split('-').map(Number);
+    return [ym(ia, im - 1), sumarDias(inicio, -1)];
+  }
   if (p === 'mes') return [`${a}-${String(m).padStart(2, '0')}-01`, hoy];
   const am = m === 1 ? a - 1 : a, mm = m === 1 ? 12 : m - 1;
   const fin = sumarDias(`${a}-${String(m).padStart(2, '0')}-01`, -1);
@@ -217,7 +230,7 @@ function fechaLarga(f) {
 
 async function cargar() {
   // Se trae el mes anterior completo + este mes: alcanza para todos los filtros.
-  const desde = rango('mesant')[0];
+  const desde = [rango('mesant')[0], rango('pagoant')[0]].sort()[0];
   try {
     const r = await fetch(`/api/garantias?desde=${desde}`);
     const d = await r.json();
@@ -255,6 +268,11 @@ function render() {
   const ini = periodo === 'hoy' ? sumarDias(hoy, -6) : desde;
   const dias = Array.from({ length: nDias }, (_, i) => sumarDias(ini, i));
   $('chartTitulo').textContent = periodo === 'hoy' ? 'Garantías por día · últimos 7 días' : 'Garantías por día';
+  const corta = f => new Date(f + 'T12:00:00Z').toLocaleDateString('es-CL', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const nombres = { hoy: 'Hoy', '7': 'Últimos 7 días', mes: 'Mes comercial', mesant: 'Mes comercial anterior', pago: 'Período de pago', pagoant: 'Período de pago anterior' };
+  let finPago = '';
+  if (periodo === 'pago') { const [ya, yb] = desde.split('-').map(Number); finPago = ` · cierra el ${corta(new Date(Date.UTC(ya, yb, 14)).toISOString().slice(0, 10))}`; }
+  $('rangoTxt').innerHTML = `${nombres[periodo]}: <b>${desde === hasta ? corta(desde) : `${corta(desde)} – ${corta(hasta)}`}</b>${finPago} · ${enRango.reduce((s, r) => s + r.cantidad, 0)} garantías`;
   const porDia = dias.map(f => vendedores.map(v =>
     registros.filter(r => r.fecha === f && r.vendedor_id === v.id).reduce((s, r) => s + r.cantidad, 0)));
   const maxDia = Math.max(1, ...porDia.map(a => a.reduce((s, n) => s + n, 0)));

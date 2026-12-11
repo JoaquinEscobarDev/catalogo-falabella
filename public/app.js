@@ -2280,10 +2280,14 @@ async function cargarResumenGarantias() {
   if (!sub) return;
   try {
     const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
-    const r = await fetch(`/api/garantias?desde=${hoy.slice(0, 8)}01`);
+    // Período de pago: del 15 al 14. Mes comercial: del 1 a fin de mes.
+    const [a, m, d] = hoy.split('-').map(Number);
+    const inicioPago = new Date(Date.UTC(a, d >= 15 ? m - 1 : m - 2, 15)).toISOString().slice(0, 10);
+    const inicioMes = hoy.slice(0, 8) + '01';
+    const r = await fetch(`/api/garantias?desde=${inicioPago < inicioMes ? inicioPago : inicioMes}`);
     if (!r.ok) return;
     const { registros = [] } = await r.json();
     const suma = lista => lista.reduce((s, x) => s + x.cantidad, 0);
-    sub.textContent = `Hoy: ${suma(registros.filter(x => x.fecha === hoy))} · Este mes: ${suma(registros)}`;
+    sub.textContent = `Hoy: ${suma(registros.filter(x => x.fecha === hoy))} · Mes: ${suma(registros.filter(x => x.fecha >= inicioMes))} · Pago (15–14): ${suma(registros.filter(x => x.fecha >= inicioPago))}`;
   } catch { /* sin conexión: queda el texto por defecto */ }
 }

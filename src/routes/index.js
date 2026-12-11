@@ -10,5 +10,6 @@ router.use(require('./coupons.routes'));
 router.use(require('./connect.routes'));
 router.use(require('./reservas-iphone.routes'));
 router.use(require('./encuestas.routes'));
+router.use(require('./garantias.routes'));
 
 module.exports = router;

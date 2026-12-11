@@ -46,13 +46,6 @@
 
     /* Totales por vendedor */
     .gx-vend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-    @media (max-width: 480px) {
-      .gx-vcard { padding: 12px 10px 12px 13px; }
-      .gx-vnombre { font-size: .82rem; }
-      .gx-vtotal { font-size: 1.7rem; }
-      .gx-vtotal small { display: block; margin: 4px 0 0; font-size: .72rem; }
-      .gx-vsub { font-size: .72rem; }
-    }
     .gx-vcard {
       background: var(--surface); border: 1px solid var(--borde); border-radius: var(--radius);
       padding: 14px; position: relative; overflow: hidden;
@@ -63,7 +56,9 @@
     .gx-vtotal { font-size: 2rem; font-weight: 800; margin-top: 6px; line-height: 1; }
     .gx-vtotal small { font-size: .8rem; font-weight: 600; color: var(--texto-suave); margin-left: 4px; }
     .gx-vsub { color: var(--texto-suave); font-size: .78rem; margin-top: 6px; }
-    .gx-vcard.lider .gx-vnombre::after { content: '🏆'; margin-left: auto; font-size: .95rem; }
+    .gx-medalla { margin-left: auto; font-size: 1.05rem; }
+    .gx-vmonto { font-size: 1.45rem; font-weight: 800; margin-top: 8px; line-height: 1.1; }
+    .gx-vcard.lider { border-color: color-mix(in srgb, var(--gx) 55%, var(--borde)); background: linear-gradient(160deg, var(--gx-glow), transparent 70%), var(--surface); }
 
     /* Gráfica */
     .gx-chart { width: 100%; height: auto; display: block; }
@@ -138,6 +133,14 @@
     .gx-msg.ok { color: var(--verde); }
     .gx-quien { display: flex; align-items: center; justify-content: space-between; background: var(--surface-2); border-radius: 10px; padding: 10px 12px; font-weight: 700; }
     .gx-quien button { background: none; border: 0; color: var(--azul); font-weight: 600; cursor: pointer; font-family: inherit; }
+    @media (max-width: 560px) {
+      .gx-vend { grid-template-columns: 1fr; gap: 8px; }
+      .gx-vcard { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; padding: 12px 14px 12px 16px; }
+      .gx-vnombre { grid-column: 1; }
+      .gx-vsub { grid-column: 1; margin-top: 3px; }
+      .gx-vmonto { grid-column: 2; grid-row: 1 / span 2; margin: 0; font-size: 1.35rem; }
+      .gx-medalla { margin-left: 4px; order: -1; margin-right: 2px; }
+    }
   </style>
 </head>
 <body>
@@ -252,14 +255,17 @@ function render() {
   const tot = id => enRango.filter(r => r.vendedor_id === id).reduce((s, r) => s + r.cantidad, 0);
   const monto = id => enRango.filter(r => r.vendedor_id === id).reduce((s, r) => s + (r.monto || 0), 0);
   const deHoy = id => registros.filter(r => r.vendedor_id === id && r.fecha === hoy).reduce((s, r) => s + r.cantidad, 0);
-  const max = Math.max(0, ...vendedores.map(v => tot(v.id)));
-  $('vendCards').innerHTML = vendedores.map(v => {
+  // Ranking por monto vendido en el período (empate: más garantías primero).
+  const ranking = [...vendedores].sort((x, y) => monto(y.id) - monto(x.id) || tot(y.id) - tot(x.id));
+  const MEDALLAS = ['🥇', '🥈', '🥉'];
+  $('vendCards').innerHTML = ranking.map((v, i) => {
     const t = tot(v.id), m = monto(v.id);
+    const puesto = m > 0 ? ranking.filter(x => monto(x.id) > m).length : -1;
     return `
-      <div class="gx-vcard ${t > 0 && t === max ? 'lider' : ''}" style="--c:${colorDe(v.id)}">
-        <div class="gx-vnombre"><i></i>${esc(v.nombre)}</div>
-        <div class="gx-vtotal">${t}<small>${t === 1 ? 'garantía' : 'garantías'}</small></div>
-        <div class="gx-vsub">Hoy: ${deHoy(v.id)}${m ? ` · ${pesos(m)}` : ''}</div>
+      <div class="gx-vcard ${puesto === 0 ? 'lider' : ''}" style="--c:${colorDe(v.id)}">
+        <div class="gx-vnombre"><i></i>${esc(v.nombre)}${puesto >= 0 ? `<span class="gx-medalla">${MEDALLAS[puesto] || ''}</span>` : ''}</div>
+        <div class="gx-vmonto">${pesos(m)}</div>
+        <div class="gx-vsub">${t} ${t === 1 ? 'garantía' : 'garantías'} · hoy ${deHoy(v.id)}</div>
       </div>`;
   }).join('');
 
@@ -398,7 +404,7 @@ function abrirFormulario() {
         <input class="gx-input" id="fecha" type="date" value="${hoyStr()}" max="${hoyStr()}">
       </div>
       <div>
-        <label class="gx-label" for="monto">Monto (opcional)</label>
+        <label class="gx-label" for="monto">Monto total</label>
         <input class="gx-input" id="monto" inputmode="numeric" placeholder="$0">
       </div>
     </div>
@@ -415,6 +421,7 @@ function abrirFormulario() {
   });
   $('btnSalir').onclick = () => { sesion = null; abrirLogin(); };
   $('btnGuardar').onclick = async () => {
+    if (!Number($('monto').value.replace(/\D/g, ''))) { $('monto').focus(); return msg('Ingresá el monto de las garantías (cuenta para el ranking)', 'err'); }
     $('btnGuardar').disabled = true;
     try {
       const r = await fetch('/api/garantias', {

@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calculadoras</title>
+  <link rel="stylesheet" href="/style.css">
+  <meta name="theme-color" content="#0d1117">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  <style>
+    :root { --cx: #79c0ff; --cx-glow: rgba(121,192,255,.13); }
+    body { padding-bottom: 40px; }
+    .cx-header { position: sticky; top: 0; z-index: 50; background: rgba(13,17,23,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--borde); }
+    .cx-header-inner { max-width: 720px; margin: 0 auto; height: 58px; padding: 0 16px; display: flex; align-items: center; gap: 12px; }
+    .cx-back { color: var(--texto-suave); text-decoration: none; font-weight: 600; font-size: .9rem; padding: 7px 12px; border: 1px solid var(--borde); border-radius: 8px; background: var(--surface-2); }
+    .cx-title { font-size: 1.05rem; font-weight: 800; }
+    .cx-main { max-width: 720px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+
+    .cx-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--surface); border: 1px solid var(--borde); border-radius: 12px; padding: 5px; }
+    .cx-tab { border: 0; background: none; color: var(--texto-suave); font-family: inherit; font-weight: 700; font-size: .92rem; padding: 10px; border-radius: 9px; cursor: pointer; }
+    .cx-tab.active { background: var(--surface-2); color: var(--texto); box-shadow: inset 0 0 0 1px var(--borde); }
+
+    .cx-card { background: var(--surface); border: 1px solid var(--borde); border-radius: var(--radius); padding: 16px; box-shadow: var(--sombra); }
+    .cx-label { display: block; font-size: .76rem; font-weight: 700; color: var(--texto-suave); margin: 14px 0 6px; text-transform: uppercase; letter-spacing: .04em; }
+    .cx-label:first-child { margin-top: 0; }
+    .cx-input { width: 100%; background: var(--bg); border: 1px solid var(--borde); color: var(--texto); border-radius: 10px; padding: 12px; font-size: 1.05rem; font-family: inherit; }
+    .cx-input:focus { outline: none; border-color: var(--cx); }
+    .cx-monto { font-size: 1.5rem; font-weight: 800; }
+    .cx-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .cx-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .cx-chip { border: 1px solid var(--borde); background: var(--surface-2); color: var(--texto); border-radius: 999px; padding: 8px 13px; font-size: .88rem; font-weight: 700; cursor: pointer; font-family: inherit; }
+    .cx-chip.active { background: var(--cx); border-color: var(--cx); color: #0d1117; }
+    .cx-hint { color: var(--texto-suave); font-size: .78rem; margin-top: 6px; }
+
+    .cx-result { background: linear-gradient(160deg, var(--cx-glow), transparent 70%), var(--surface); border-color: color-mix(in srgb, var(--cx) 45%, var(--borde)); }
+    .cx-big-label { color: var(--texto-suave); font-size: .82rem; font-weight: 600; }
+    .cx-big { font-size: 2.2rem; font-weight: 800; line-height: 1.15; margin: 2px 0 4px; }
+    .cx-big small { font-size: .95rem; color: var(--texto-suave); font-weight: 600; }
+    .cx-kv { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--borde); font-size: .92rem; }
+    .cx-kv span:nth-child(odd) { color: var(--texto-suave); }
+    .cx-kv span:nth-child(even) { font-weight: 700; text-align: right; }
+
+    .cx-bar { height: 12px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin-top: 14px; }
+    .cx-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--cx), #a5d6ff); border-radius: 999px; }
+    .cx-bar-txt { display: flex; justify-content: space-between; color: var(--texto-suave); font-size: .78rem; margin-top: 6px; }
+    .cx-estado { display: inline-block; font-size: .78rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; margin-bottom: 8px; }
+    .cx-estado.vigente { background: rgba(63,185,80,.18); color: var(--verde); }
+    .cx-estado.terminado { background: rgba(248,81,73,.16); color: var(--rojo); }
+    .cx-estado.pronto { background: rgba(227,179,65,.18); color: var(--amarillo); }
+
+    .cx-tabla { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    .cx-tabla th { text-align: left; color: var(--texto-suave); font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; padding: 6px 4px; border-bottom: 1px solid var(--borde); }
+    .cx-tabla td { padding: 9px 4px; border-bottom: 1px dashed var(--borde); }
+    .cx-tabla td:not(:first-child), .cx-tabla th:not(:first-child) { text-align: right; }
+    .cx-tabla tr.sel td { color: var(--cx); font-weight: 800; }
+    .cx-tabla tr { cursor: pointer; }
+    .cx-nota { color: var(--texto-suave); font-size: .76rem; line-height: 1.4; }
+    .oculto { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="cx-header">
+    <div class="cx-header-inner">
+      <a class="cx-back" href="/">← Catálogo</a>
+      <div class="cx-title">🧮 Calculadoras</div>
+    </div>
+  </header>
+
+  <main class="cx-main">
+    <div class="cx-tabs">
+      <button class="cx-tab active" data-tab="mandato">📅 Mandato</button>
+      <button class="cx-tab" data-tab="cuotas">💳 Cuotas</button>
+    </div>
+
+    <!-- ══ MANDATO ══ -->
+    <section id="tabMandato">
+      <div class="cx-card">
+        <label class="cx-label" for="mInicio">Fecha de inicio del plan</label>
+        <input class="cx-input" type="date" id="mInicio">
+        <label class="cx-label">Duración del mandato</label>
+        <div class="cx-chips" id="mMeses">
+          <button class="cx-chip" data-m="12">12 meses</button>
+          <button class="cx-chip active" data-m="18">18 meses</button>
+          <button class="cx-chip" data-m="24">24 meses</button>
+        </div>
+      </div>
+      <div class="cx-card cx-result" id="mResultado" style="margin-top:14px">
+        <div class="cx-nota">Ingresá la fecha en que el cliente contrató el plan.</div>
+      </div>
+    </section>
+
+    <!-- ══ CUOTAS ══ -->
+    <section id="tabCuotas" class="oculto">
+      <div class="cx-card">
+        <label class="cx-label" for="cMonto">Monto de la compra</label>
+        <input class="cx-input cx-monto" id="cMonto" inputmode="numeric" placeholder="$0" autocomplete="off">
+
+        <label class="cx-label">Número de cuotas</label>
+        <div class="cx-chips" id="cCuotas"></div>
+        <input class="cx-input" id="cCuotasOtro" inputmode="numeric" placeholder="Otro número de cuotas" style="margin-top:8px">
+
+        <label class="cx-label">Pago diferido</label>
+        <div class="cx-chips" id="cDiferido"></div>
+        <div class="cx-hint" id="cDiferidoHint"></div>
+
+        <div class="cx-row2">
+          <div>
+            <label class="cx-label" for="cTasa">Tasa anual</label>
+            <input class="cx-input" id="cTasa" inputmode="decimal" value="36,96">
+          </div>
+          <div>
+            <label class="cx-label">Tasa mensual</label>
+            <div class="cx-input" id="cTasaMes" style="border-style:dashed;color:var(--texto-suave)">3,08%</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cx-card cx-result" id="cResultado" style="margin-top:14px">
+        <div class="cx-nota">Ingresá el monto para calcular la cuota.</div>
+      </div>
+
+      <div class="cx-card" id="cComparativa" style="margin-top:14px">
+        <div class="cx-big-label" style="margin-bottom:8px">Comparar cuotas</div>
+        <table class="cx-tabla"><thead><tr><th>Cuotas</th><th>Valor cuota</th><th>Total</th></tr></thead><tbody id="cTabla"></tbody></table>
+        <p class="cx-nota" style="margin-top:10px">Valores referenciales calculados con la tasa indicada (sistema de cuota fija). El valor final en caja puede variar levemente por impuesto de timbres y la fecha de facturación.</p>
+      </div>
+    </section>
+  </main>
+
+<script>
+const $ = id => document.getElementById(id);
+const TZ = 'America/Santiago';
+const hoyStr = () => new Date().toLocaleDateString('en-CA', { timeZone: TZ });
+const pesos = n => '$' + Math.round(n).toLocaleString('es-CL');
+const parseFecha = s => { const [y, m, d] = s.split('-').map(Number); return { y, m, d }; };
+const diasMes = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate(); // m: 1-12
+const aStr = ({ y, m, d }) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+const ms = s => Date.parse(s + 'T12:00:00Z');
+const larga = s => {
+  const t = new Date(ms(s)).toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+const corta = s => new Date(ms(s)).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+// Suma meses respetando fin de mes (31 ene + 1 mes = 28/29 feb).
+function sumarMeses(s, n) {
+  const { y, m, d } = parseFecha(s);
+  const t = (y * 12 + (m - 1)) + n;
+  const ny = Math.floor(t / 12), nm = t % 12 + 1;
+  return aStr({ y: ny, m: nm, d: Math.min(d, diasMes(ny, nm)) });
+}
+// Diferencia en meses y días completos entre dos fechas (a <= b).
+function mesesYDias(a, b) {
+  let meses = 0;
+  while (sumarMeses(a, meses + 1) <= b) meses++;
+  const dias = Math.round((ms(b) - ms(sumarMeses(a, meses))) / 864e5);
+  return { meses, dias };
+}
+const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+const txtMD = ({ meses, dias }) => [meses && plural(meses, 'mes', 'meses'), dias && plural(dias, 'día', 'días')].filter(Boolean).join(' y ') || '0 días';
+
+// ══ Pestañas ══
+document.querySelectorAll('.cx-tab').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.cx-tab').forEach(x => x.classList.toggle('active', x === b));
+  $('tabMandato').classList.toggle('oculto', b.dataset.tab !== 'mandato');
+  $('tabCuotas').classList.toggle('oculto', b.dataset.tab !== 'cuotas');
+  try { localStorage.setItem('cx-tab', b.dataset.tab); } catch {}
+}));
+
+// ══ Mandato ══
+let mMeses = 18;
+$('mInicio').max = hoyStr();
+$('mMeses').querySelectorAll('.cx-chip').forEach(b => b.addEventListener('click', () => {
+  mMeses = Number(b.dataset.m);
+  $('mMeses').querySelectorAll('.cx-chip').forEach(x => x.classList.toggle('active', x === b));
+  calcMandato();
+}));
+$('mInicio').addEventListener('input', calcMandato);
+
+function calcMandato() {
+  const ini = $('mInicio').value;
+  if (!ini) { $('mResultado').innerHTML = '<div class="cx-nota">Ingresá la fecha en que el cliente contrató el plan.</div>'; return; }
+  const fin = sumarMeses(ini, mMeses);
+  const hoy = hoyStr();
+  const totalDias = Math.round((ms(fin) - ms(ini)) / 864e5);
+  const pasados = Math.max(0, Math.min(totalDias, Math.round((ms(hoy) - ms(ini)) / 864e5)));
+  const pct = Math.round(pasados * 100 / totalDias);
+  let estado, linea;
+  if (hoy >= fin) {
+    const hace = mesesYDias(fin, hoy);
+    estado = '<span class="cx-estado terminado">Mandato cumplido</span>';
+    linea = `<div class="cx-big-label">Terminó hace</div><div class="cx-big">${txtMD(hace)}</div>`;
+  } else {
+    const resta = mesesYDias(hoy, fin);
+    const diasRestan = Math.round((ms(fin) - ms(hoy)) / 864e5);
+    estado = diasRestan <= 30 ? '<span class="cx-estado pronto">Termina pronto</span>' : '<span class="cx-estado vigente">Vigente</span>';
+    linea = `<div class="cx-big-label">Le quedan</div><div class="cx-big">${txtMD(resta)}${resta.meses ? ` <small>(${plural(diasRestan, 'día', 'días')})</small>` : ''}</div>`;
+  }
+  const cumplidos = hoy >= ini ? Math.min(mMeses, mesesYDias(ini, hoy < fin ? hoy : fin).meses) : 0;
+  $('mResultado').innerHTML = `
+    ${estado}
+    ${linea}
+    <div class="cx-bar"><i style="width:${pct}%"></i></div>
+    <div class="cx-bar-txt"><span>${plural(cumplidos, 'mes cumplido', 'meses cumplidos')} de ${mMeses}</span><span>${pct}%</span></div>
+    <div class="cx-kv">
+      <span>Inicio</span><span>${corta(ini)}</span>
+      <span>Termina el</span><span>${larga(fin)}</span>
+    </div>`;
+}
+
+// ══ Cuotas ══
+const CUOTAS = [3, 6, 10, 12, 18, 24, 36, 48];
+const DIFERIDOS = [0, 1, 2, 3, 4, 5, 6];
+let nCuotas = 12, diferido = 0;
+$('cCuotas').innerHTML = CUOTAS.map(n => `<button class="cx-chip ${n === nCuotas ? 'active' : ''}" data-n="${n}">${n}</button>`).join('');
+$('cDiferido').innerHTML = DIFERIDOS.map(n => `<button class="cx-chip ${n === diferido ? 'active' : ''}" data-d="${n}">${n === 0 ? 'Sin diferir' : plural(n, 'mes', 'meses')}</button>`).join('');
+
+const montoActual = () => Number($('cMonto').value.replace(/\D/g, '')) || 0;
+const tasaAnual = () => { const t = parseFloat($('cTasa').value.replace(',', '.')); return t >= 0 ? t : 36.96; };
+const tasaMes = () => tasaAnual() / 12 / 100;
+
+// Cuota fija (sistema francés). Con diferido, el interés de los meses sin pago se capitaliza.
+function cuota(monto, n, dif) {
+  const i = tasaMes();
+  const capital = monto * Math.pow(1 + i, dif);
+  return i === 0 ? capital / n : capital * i / (1 - Math.pow(1 + i, -n));
+}
+
+$('cMonto').addEventListener('input', e => {
+  const n = e.target.value.replace(/\D/g, '');
+  e.target.value = n ? '$' + Number(n).toLocaleString('es-CL') : '';
+  calcCuotas();
+});
+$('cCuotas').querySelectorAll('.cx-chip').forEach(b => b.addEventListener('click', () => {
+  nCuotas = Number(b.dataset.n); $('cCuotasOtro').value = ''; calcCuotas();
+}));
+$('cCuotasOtro').addEventListener('input', e => {
+  const n = parseInt(e.target.value.replace(/\D/g, ''), 10);
+  if (n >= 1 && n <= 60) { nCuotas = n; calcCuotas(); }
+});
+$('cDiferido').querySelectorAll('.cx-chip').forEach(b => b.addEventListener('click', () => { diferido = Number(b.dataset.d); calcCuotas(); }));
+$('cTasa').addEventListener('input', calcCuotas);
+
+function calcCuotas() {
+  $('cCuotas').querySelectorAll('.cx-chip').forEach(x => x.classList.toggle('active', Number(x.dataset.n) === nCuotas));
+  $('cDiferido').querySelectorAll('.cx-chip').forEach(x => x.classList.toggle('active', Number(x.dataset.d) === diferido));
+  $('cTasaMes').textContent = (tasaMes() * 100).toFixed(2).replace('.', ',') + '%';
+  const primera = sumarMeses(hoyStr(), 1 + diferido);
+  $('cDiferidoHint').textContent = diferido
+    ? `Primera cuota aprox. el ${corta(primera)}. El interés de los ${plural(diferido, 'mes', 'meses')} sin pago se suma a la deuda.`
+    : `Primera cuota aprox. el ${corta(primera)}.`;
+
+  const monto = montoActual();
+  if (!monto) {
+    $('cResultado').innerHTML = '<div class="cx-nota">Ingresá el monto para calcular la cuota.</div>';
+    $('cTabla').innerHTML = '';
+    return;
+  }
+  const c = cuota(monto, nCuotas, diferido);
+  const total = c * nCuotas;
+  const sinDiferir = cuota(monto, nCuotas, 0);
+  $('cResultado').innerHTML = `
+    <div class="cx-big-label">${nCuotas} cuotas de</div>
+    <div class="cx-big">${pesos(c)}</div>
+    <div class="cx-kv">
+      <span>Monto de la compra</span><span>${pesos(monto)}</span>
+      <span>Total a pagar</span><span>${pesos(total)}</span>
+      <span>Intereses</span><span>${pesos(total - monto)}</span>
+      ${diferido ? `<span>Costo del diferido</span><span>+${pesos((c - sinDiferir) * nCuotas)}</span>` : ''}
+      <span>Primera cuota</span><span>${corta(primera)}</span>
+      <span>Última cuota</span><span>${corta(sumarMeses(primera, nCuotas - 1))}</span>
+    </div>`;
+  $('cTabla').innerHTML = [...new Set([...CUOTAS, nCuotas])].sort((a, b) => a - b).map(n => {
+    const v = cuota(monto, n, diferido);
+    return `<tr class="${n === nCuotas ? 'sel' : ''}" data-n="${n}"><td>${n}</td><td>${pesos(v)}</td><td>${pesos(v * n)}</td></tr>`;
+  }).join('');
+  $('cTabla').querySelectorAll('tr').forEach(tr => tr.addEventListener('click', () => { nCuotas = Number(tr.dataset.n); $('cCuotasOtro').value = ''; calcCuotas(); }));
+}
+
+// Pestaña recordada
+try { const t = localStorage.getItem('cx-tab'); if (t === 'cuotas') document.querySelector('.cx-tab[data-tab="cuotas"]').click(); } catch {}
+calcMandato();
+calcCuotas();
+</script>
+</body>
+</html>

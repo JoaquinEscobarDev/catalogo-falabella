@@ -1599,3 +1599,9 @@ main {
 .gext-titulo { font-weight: 800; font-size: 1.05rem; }
 .gext-sub { color: var(--texto-suave); font-size: .82rem; }
 .gext-flecha { flex: none; color: var(--amarillo); font-size: 1.8rem; line-height: 1; }
+
+.calc-btn { margin-top: 10px; border-color: rgba(121,192,255,.45);
+  background: linear-gradient(135deg, rgba(121,192,255,.14), rgba(121,192,255,.03) 60%), var(--surface); }
+.calc-btn .gext-icon { background: rgba(121,192,255,.16); }
+.calc-btn .gext-flecha { color: var(--azul); }
+@media (hover: hover) { .calc-btn:hover { border-color: var(--azul); } }

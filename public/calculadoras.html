@@ -122,7 +122,7 @@
       <div class="cx-card" id="cComparativa" style="margin-top:14px">
         <div class="cx-big-label" style="margin-bottom:8px">Comparar cuotas</div>
         <table class="cx-tabla"><thead><tr><th>Cuotas</th><th>Valor cuota</th><th>Total</th></tr></thead><tbody id="cTabla"></tbody></table>
-        <p class="cx-nota" style="margin-top:10px">Valores referenciales calculados con la tasa indicada (sistema de cuota fija). El valor final en caja puede variar levemente por impuesto de timbres y la fecha de facturación.</p>
+        <p class="cx-nota" style="margin-top:10px">Cuota calculada igual que en los flejos de tienda (tasa 36,96% anual, cuota fija). El CTC suma el impuesto de timbres (0,066% por mes, tope 0,8%). Con pago diferido el valor es estimado.</p>
       </div>
     </section>
   </main>
@@ -217,7 +217,12 @@ $('cDiferido').innerHTML = DIFERIDOS.map(n => `<button class="cx-chip ${n === di
 
 const montoActual = () => Number($('cMonto').value.replace(/\D/g, '')) || 0;
 const tasaAnual = () => { const t = parseFloat($('cTasa').value.replace(',', '.')); return t >= 0 ? t : 36.96; };
-const tasaMes = () => tasaAnual() / 12 / 100;
+// Calibrado con los flejos de tienda: con 36,96% anual, Falabella cobra una
+// tasa mensual efectiva de 3,1382% (no 3,08%). Ej: $89.990 en 12 cuotas = $9.115.
+const AJUSTE_FLEJO = 0.031382 / 0.0308;
+const tasaMes = () => tasaAnual() / 12 / 100 * AJUSTE_FLEJO;
+// Impuesto de timbres: 0,066% por mes de plazo, tope 0,8%. Va en el CTC, no en la cuota.
+const timbres = (monto, meses) => monto * Math.min(0.008, 0.00066 * meses);
 
 // Cuota fija (sistema francés). Con diferido, el interés de los meses sin pago se capitaliza.
 function cuota(monto, n, dif) {
@@ -256,22 +261,24 @@ function calcCuotas() {
     $('cTabla').innerHTML = '';
     return;
   }
-  const c = cuota(monto, nCuotas, diferido);
+  const c = Math.round(cuota(monto, nCuotas, diferido));
   const total = c * nCuotas;
+  const ctc = Math.round(total + timbres(monto, nCuotas + diferido));
   const sinDiferir = cuota(monto, nCuotas, 0);
   $('cResultado').innerHTML = `
     <div class="cx-big-label">${nCuotas} cuotas de</div>
     <div class="cx-big">${pesos(c)}</div>
     <div class="cx-kv">
       <span>Monto de la compra</span><span>${pesos(monto)}</span>
-      <span>Total a pagar</span><span>${pesos(total)}</span>
+      <span>Total en cuotas</span><span>${pesos(total)}</span>
+      <span>Costo total (CTC)</span><span>${pesos(ctc)}</span>
       <span>Intereses</span><span>${pesos(total - monto)}</span>
       ${diferido ? `<span>Costo del diferido</span><span>+${pesos((c - sinDiferir) * nCuotas)}</span>` : ''}
       <span>Primera cuota</span><span>${corta(primera)}</span>
       <span>Última cuota</span><span>${corta(sumarMeses(primera, nCuotas - 1))}</span>
     </div>`;
   $('cTabla').innerHTML = [...new Set([...CUOTAS, nCuotas])].sort((a, b) => a - b).map(n => {
-    const v = cuota(monto, n, diferido);
+    const v = Math.round(cuota(monto, n, diferido));
     return `<tr class="${n === nCuotas ? 'sel' : ''}" data-n="${n}"><td>${n}</td><td>${pesos(v)}</td><td>${pesos(v * n)}</td></tr>`;
   }).join('');
   $('cTabla').querySelectorAll('tr').forEach(tr => tr.addEventListener('click', () => { nCuotas = Number(tr.dataset.n); $('cCuotasOtro').value = ''; calcCuotas(); }));

@@ -48,7 +48,7 @@ router.get('/garantias', asyncHandler(async (req, res) => {
   const [vend, regs] = await Promise.all([
     db.query('SELECT id, nombre FROM vendedores WHERE activo ORDER BY orden, nombre'),
     db.query(`
-      SELECT g.id, g.vendedor_id, to_char(g.fecha, 'YYYY-MM-DD') AS fecha, g.cantidad, g.monto, g.nota, g.creado_en
+      SELECT g.id, g.vendedor_id, to_char(g.fecha, 'YYYY-MM-DD') AS fecha, g.cantidad, g.monto, g.nota, g.ajuste, g.creado_en
       FROM garantias_ventas g
       WHERE ($1::date IS NULL OR g.fecha >= $1) AND ($2::date IS NULL OR g.fecha <= $2)
       ORDER BY g.fecha DESC, g.creado_en DESC

@@ -189,7 +189,7 @@ const TZ = 'America/Santiago';
 const hoyStr = () => new Date().toLocaleDateString('en-CA', { timeZone: TZ });
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const pesos = n => '$' + Number(n).toLocaleString('es-CL');
+const pesos = n => (Number(n) < 0 ? '−$' : '$') + Math.abs(Number(n)).toLocaleString('es-CL');
 
 let vendedores = [];
 let registros = [];
@@ -328,7 +328,7 @@ function render() {
           <div class="gx-row">
             <span class="gx-pill" style="--c:${colorDe(r.vendedor_id)}">${esc(nombreDe(r.vendedor_id))}</span>
             <div class="gx-row-body">
-              <div class="gx-row-main">${r.cantidad} ${r.cantidad === 1 ? 'garantía' : 'garantías'}${r.monto ? ` · ${pesos(r.monto)}` : ''}</div>
+              <div class="gx-row-main">${r.ajuste ? `Ajuste · ${pesos(r.monto || 0)}` : `${r.cantidad} ${r.cantidad === 1 ? 'garantía' : 'garantías'}${r.monto ? ` · ${pesos(r.monto)}` : ''}`}</div>
               ${r.nota ? `<div class="gx-row-nota">${esc(r.nota)}</div>` : ''}
             </div>
             <button class="gx-del" data-id="${r.id}" title="Borrar">🗑</button>
@@ -460,7 +460,7 @@ function abrirBorrar(id) {
   };
   abrir(`
     ${cabecera('🗑 Borrar registro')}
-    <p style="color:var(--texto-suave);font-size:.9rem">${esc(nombreDe(r.vendedor_id))} · ${fechaLarga(r.fecha)} · ${r.cantidad} ${r.cantidad === 1 ? 'garantía' : 'garantías'}</p>
+    <p style="color:var(--texto-suave);font-size:.9rem">${esc(nombreDe(r.vendedor_id))} · ${fechaLarga(r.fecha)} · ${r.ajuste ? `ajuste de ${pesos(r.monto || 0)}` : `${r.cantidad} ${r.cantidad === 1 ? 'garantía' : 'garantías'}`}</p>
     <label class="gx-label" for="codigo">Código de ${esc(nombreDe(r.vendedor_id))}</label>
     <input class="gx-input gx-codigo" id="codigo" type="password" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="••••••">
     <button class="gx-submit" id="btnBorrar" style="background:var(--rojo);color:#fff">Borrar</button>

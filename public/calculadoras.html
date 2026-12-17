@@ -98,13 +98,13 @@
         <input class="cx-input cx-monto" id="gValor" inputmode="numeric" placeholder="$0" autocomplete="off">
         <label class="cx-label" for="gTipo">Tipo de producto</label>
         <select class="cx-input" id="gTipo"></select>
-        <div class="cx-hint">Al valor se le quita el IVA (19%) y sobre el neto se aplica el porcentaje del tipo de producto.</div>
+        <div class="cx-hint">Comisión = valor de la garantía sin IVA (19%) × porcentaje del tipo de producto.</div>
       </div>
       <div class="cx-card cx-result" id="gResultado" style="margin-top:14px">
         <div class="cx-nota">Ingresá el valor de la garantía.</div>
       </div>
       <div class="cx-card" style="margin-top:14px">
-        <div class="cx-big-label" style="margin-bottom:8px">Porcentaje por tipo de producto</div>
+        <div class="cx-big-label" style="margin-bottom:8px">Comisión por tipo de producto</div>
         <input class="cx-input" id="gBuscar" placeholder="🔍 Buscar tipo…" style="margin-bottom:8px">
         <table class="cx-tabla"><thead><tr><th>Tipo</th><th>%</th><th id="gColCom">Comisión</th></tr></thead><tbody id="gTabla"></tbody></table>
       </div>
@@ -321,17 +321,17 @@ function calcGext() {
   } else {
     const neto = GEXT.netoSinIva(v);
     $('gResultado').innerHTML = `
-      <div class="cx-big-label">${tipo.nombre} · ${pct(tipo.factor)}</div>
+      <div class="cx-big-label">Comisión · ${tipo.nombre} ${pct(tipo.factor)}</div>
       <div class="cx-big">${pesos(GEXT.comisionGext(v, tipo))}</div>
       <div class="cx-kv">
         <span>Valor de la garantía</span><span>${pesos(v)}</span>
         <span>IVA (19%)</span><span>−${pesos(v - neto)}</span>
         <span>Neto sin IVA</span><span>${pesos(neto)}</span>
-        <span>Porcentaje</span><span>${pct(tipo.factor)}</span>
+        <span>Porcentaje de comisión</span><span>${pct(tipo.factor)}</span>
       </div>`;
   }
   const q = $('gBuscar').value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-  $('gColCom').textContent = v ? `Con ${pesos(v)}` : 'Comisión';
+  $('gColCom').textContent = v ? `Comisión (${pesos(v)})` : 'Comisión';
   $('gTabla').innerHTML = TIPOS
     .filter(f => !q || f.nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(q))
     .map(f => `<tr class="${f.codigo === tipo.codigo ? 'sel' : ''}" data-c="${f.codigo}"><td>${f.nombre}</td><td>${pct(f.factor)}</td><td>${v ? pesos(GEXT.comisionGext(v, f)) : '—'}</td></tr>`).join('');

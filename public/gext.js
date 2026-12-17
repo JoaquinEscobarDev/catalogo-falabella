@@ -43,6 +43,7 @@
     ['J11111001', 'Calefacción', 5.12],
     ['J11111002', 'Calienta cama', 19.28],
     ['J11111003', 'Aire acondicionado', 8.96],
+    ['J11111004', 'Ventiladores', 24.80], // código provisorio (en la tabla venía como J1110…)
   ].map(([codigo, nombre, factor]) => ({ codigo, nombre, factor }));
 
   const porCodigo = Object.fromEntries(FACTORES.map(f => [f.codigo, f]));
@@ -68,7 +69,8 @@
     [/aspiradora|robot vacuum|vaporeta|limpiador|lustradora|hidrolavadora/, 'J11110904'],
     [/maquina de coser|overlock|costura/, 'J11110905'],
     [/calienta ?cama|frazada electrica|cobertor electrico/, 'J11111002'],
-    [/aire acondicionado|aire acond|\ba\/a\b|split|portatil frio|ventilador|climatiz/, 'J11111003'],
+    [/ventilador|ventil sobremesa/, 'J11111004'],
+    [/aire acondicionado|aire acond|\ba\/a\b|split|portatil frio|climatiz/, 'J11111003'],
     [/estufa|calefactor|radiador|termoventilador|panel calefactor/, 'J11111001'],
     [/impresora|multifuncional|ecotank|smart tank|ink tank/, 'J11110404'],
     [/monitor/, 'J11110403'],

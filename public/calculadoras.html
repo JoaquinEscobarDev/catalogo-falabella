@@ -16,7 +16,7 @@
     .cx-title { font-size: 1.05rem; font-weight: 800; }
     .cx-main { max-width: 720px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
 
-    .cx-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--surface); border: 1px solid var(--borde); border-radius: 12px; padding: 5px; }
+    .cx-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: var(--surface); border: 1px solid var(--borde); border-radius: 12px; padding: 5px; }
     .cx-tab { border: 0; background: none; color: var(--texto-suave); font-family: inherit; font-weight: 700; font-size: .92rem; padding: 10px; border-radius: 9px; cursor: pointer; }
     .cx-tab.active { background: var(--surface-2); color: var(--texto); box-shadow: inset 0 0 0 1px var(--borde); }
 
@@ -70,6 +70,7 @@
     <div class="cx-tabs">
       <button class="cx-tab active" data-tab="mandato">📅 Mandato</button>
       <button class="cx-tab" data-tab="cuotas">💳 Cuotas</button>
+      <button class="cx-tab" data-tab="gext">🛡️ GEXT</button>
     </div>
 
     <!-- ══ MANDATO ══ -->
@@ -90,6 +91,25 @@
     </section>
 
     <!-- ══ CUOTAS ══ -->
+    <!-- ══ GARANTÍA EXTENDIDA ══ -->
+    <section id="tabGext" class="oculto">
+      <div class="cx-card">
+        <label class="cx-label" for="gValor">Valor de la garantía</label>
+        <input class="cx-input cx-monto" id="gValor" inputmode="numeric" placeholder="$0" autocomplete="off">
+        <label class="cx-label" for="gTipo">Tipo de producto</label>
+        <select class="cx-input" id="gTipo"></select>
+        <div class="cx-hint">Al valor se le quita el IVA (19%) y sobre el neto se aplica el porcentaje del tipo de producto.</div>
+      </div>
+      <div class="cx-card cx-result" id="gResultado" style="margin-top:14px">
+        <div class="cx-nota">Ingresá el valor de la garantía.</div>
+      </div>
+      <div class="cx-card" style="margin-top:14px">
+        <div class="cx-big-label" style="margin-bottom:8px">Porcentaje por tipo de producto</div>
+        <input class="cx-input" id="gBuscar" placeholder="🔍 Buscar tipo…" style="margin-bottom:8px">
+        <table class="cx-tabla"><thead><tr><th>Tipo</th><th>%</th><th id="gColCom">Comisión</th></tr></thead><tbody id="gTabla"></tbody></table>
+      </div>
+    </section>
+
     <section id="tabCuotas" class="oculto">
       <div class="cx-card">
         <label class="cx-label" for="cMonto">Monto de la compra</label>
@@ -127,6 +147,7 @@
     </section>
   </main>
 
+<script src="/gext.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const TZ = 'America/Santiago';
@@ -164,6 +185,7 @@ document.querySelectorAll('.cx-tab').forEach(b => b.addEventListener('click', ()
   document.querySelectorAll('.cx-tab').forEach(x => x.classList.toggle('active', x === b));
   $('tabMandato').classList.toggle('oculto', b.dataset.tab !== 'mandato');
   $('tabCuotas').classList.toggle('oculto', b.dataset.tab !== 'cuotas');
+  $('tabGext').classList.toggle('oculto', b.dataset.tab !== 'gext');
   try { localStorage.setItem('cx-tab', b.dataset.tab); } catch {}
 }));
 
@@ -285,7 +307,46 @@ function calcCuotas() {
 }
 
 // Pestaña recordada
-try { const t = localStorage.getItem('cx-tab'); if (t === 'cuotas') document.querySelector('.cx-tab[data-tab="cuotas"]').click(); } catch {}
+// ══ Garantía extendida ══
+const pct = f => f.toFixed(2).replace('.', ',') + '%';
+const TIPOS = [...GEXT.FACTORES].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+$('gTipo').innerHTML = TIPOS.map(f => `<option value="${f.codigo}">${f.nombre} · ${pct(f.factor)}</option>`).join('');
+try { const t = localStorage.getItem('cx-gtipo'); if (t && TIPOS.some(f => f.codigo === t)) $('gTipo').value = t; else $('gTipo').value = 'J11110101'; } catch { $('gTipo').value = 'J11110101'; }
+const valorG = () => Number($('gValor').value.replace(/\D/g, '')) || 0;
+function calcGext() {
+  const tipo = TIPOS.find(f => f.codigo === $('gTipo').value);
+  const v = valorG();
+  if (!v) {
+    $('gResultado').innerHTML = '<div class="cx-nota">Ingresá el valor de la garantía.</div>';
+  } else {
+    const neto = GEXT.netoSinIva(v);
+    $('gResultado').innerHTML = `
+      <div class="cx-big-label">${tipo.nombre} · ${pct(tipo.factor)}</div>
+      <div class="cx-big">${pesos(GEXT.comisionGext(v, tipo))}</div>
+      <div class="cx-kv">
+        <span>Valor de la garantía</span><span>${pesos(v)}</span>
+        <span>IVA (19%)</span><span>−${pesos(v - neto)}</span>
+        <span>Neto sin IVA</span><span>${pesos(neto)}</span>
+        <span>Porcentaje</span><span>${pct(tipo.factor)}</span>
+      </div>`;
+  }
+  const q = $('gBuscar').value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  $('gColCom').textContent = v ? `Con ${pesos(v)}` : 'Comisión';
+  $('gTabla').innerHTML = TIPOS
+    .filter(f => !q || f.nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(q))
+    .map(f => `<tr class="${f.codigo === tipo.codigo ? 'sel' : ''}" data-c="${f.codigo}"><td>${f.nombre}</td><td>${pct(f.factor)}</td><td>${v ? pesos(GEXT.comisionGext(v, f)) : '—'}</td></tr>`).join('');
+  $('gTabla').querySelectorAll('tr').forEach(tr => tr.addEventListener('click', () => { $('gTipo').value = tr.dataset.c; calcGext(); }));
+}
+$('gValor').addEventListener('input', e => {
+  const n = e.target.value.replace(/\D/g, '');
+  e.target.value = n ? '$' + Number(n).toLocaleString('es-CL') : '';
+  calcGext();
+});
+$('gTipo').addEventListener('change', () => { try { localStorage.setItem('cx-gtipo', $('gTipo').value); } catch {} calcGext(); });
+$('gBuscar').addEventListener('input', calcGext);
+calcGext();
+
+try { const t = localStorage.getItem('cx-tab'); if (t === 'cuotas' || t === 'gext') document.querySelector(`.cx-tab[data-tab="${t}"]`).click(); } catch {}
 calcMandato();
 calcCuotas();
 </script>

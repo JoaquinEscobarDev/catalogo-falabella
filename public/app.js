@@ -625,12 +625,17 @@ function tarjeta({ sku, alias }, idx = -1) {
 
   let bloqueGarantia = '';
   if (prod.garantia1a || prod.garantia2a || prod.garantia3a) {
+    // Comisión GEXT: valor de la garantía sin IVA × porcentaje del tipo de producto.
+    const guardado = skusGuardados.find(s => s.sku === sku);
+    const tipo = window.GEXT?.tipoGext(prod.nombre || alias, guardado?.categoria, guardado ? subcategoriaDe(guardado) : null);
+    const com = v => (tipo ? `<span class="garantia-com">💰 ${fmt(GEXT.comisionGext(v, tipo))}</span>` : '');
     const filas = [
-      prod.garantia1a ? `<span class="garantia-item">1a: ${fmt(prod.garantia1a)}</span>` : '',
-      prod.garantia2a ? `<span class="garantia-item">2a: ${fmt(prod.garantia2a)}</span>` : '',
-      prod.garantia3a ? `<span class="garantia-item">3a: ${fmt(prod.garantia3a)}</span>` : '',
+      prod.garantia1a ? `<span class="garantia-item">1a: ${fmt(prod.garantia1a)}${com(prod.garantia1a)}</span>` : '',
+      prod.garantia2a ? `<span class="garantia-item">2a: ${fmt(prod.garantia2a)}${com(prod.garantia2a)}</span>` : '',
+      prod.garantia3a ? `<span class="garantia-item">3a: ${fmt(prod.garantia3a)}${com(prod.garantia3a)}</span>` : '',
     ].filter(Boolean).join('');
-    bloqueGarantia = `<div class="card-garantia"><span class="garantia-label">🛡️ Garantía ext.</span>${filas}</div>`;
+    const pctTxt = tipo ? `<span class="garantia-tipo">${tipo.nombre} · ${String(tipo.factor).replace('.', ',')}% s/IVA</span>` : '';
+    bloqueGarantia = `<div class="card-garantia"><span class="garantia-label">🛡️ Garantía ext.</span>${filas}${pctTxt}</div>`;
   }
 
   const bloqueCuotas = prod.cuotasSinInteres

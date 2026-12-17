@@ -1,0 +1,18 @@
+# Climatización en Falabella Los Dominicos (fotos del 17-12-2026).
+# Un SKU por línea; lo que va después del SKU es solo referencia.
+# Se agregaron con la migración 025 (subcategoría "Climatización").
+
+[Climatización]
+883590576 Wurden Ventilador FD-40MJ3-H ($69.990)
+883590580 Wurden Ventilador ($59.990)
+883861192 Wurden Ventilador sobremesa FT-40MC-H ($39.990)
+8118873   Toyotomi Ventilador VP35-DC-WIFI ($129.990)
+8118874   Toyotomi Ventilador VP35 ($99.990)
+14613419  Toyotomi Ventilador VT4590 ($109.990)
+880968447 Recco Ventilador de torre FZ30-48YT ($39.990)
+7927704   Kendal Ventilador pedestal KZF1616F ($84.990)
+7927702   Kendal Ventilador ($59.990)
+883590574 Recco Aire acondicionado portátil CL-09CHPA/DL7 ($299.990; SKU tapado en la foto, confirmar)
+883590582 Wurden Aire acondicionado portátil 12000 BTU ($499.990 / CMR $419.990)
+80613142  Toyotomi Aire acondicionado portátil AC-NV12FCW ($549.990)
+80613143  Toyotomi Aire acondicionado portátil AC-NV14FCW ($599.990)

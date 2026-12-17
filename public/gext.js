@@ -68,7 +68,7 @@
     [/aspiradora|robot vacuum|vaporeta|limpiador|lustradora|hidrolavadora/, 'J11110904'],
     [/maquina de coser|overlock|costura/, 'J11110905'],
     [/calienta ?cama|frazada electrica|cobertor electrico/, 'J11111002'],
-    [/aire acondicionado|split|portatil frio/, 'J11111003'],
+    [/aire acondicionado|aire acond|\ba\/a\b|split|portatil frio|ventilador|climatiz/, 'J11111003'],
     [/estufa|calefactor|radiador|termoventilador|panel calefactor/, 'J11111001'],
     [/impresora|multifuncional|ecotank|smart tank|ink tank/, 'J11110404'],
     [/monitor/, 'J11110403'],
@@ -108,6 +108,7 @@
     'Refrigeradores': 'J11110601',
     'Lavado': 'J11110701',
     'Cocinas': 'J11110801',
+    'Climatización': 'J11111003',
   };
 
   function tipoGext(nombre, categoria, subcategoria) {

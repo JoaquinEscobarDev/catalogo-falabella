@@ -134,8 +134,8 @@ let editando = false;    // la jefa puede tocar celdas para cambiar zona
 // ══ Reparto de zonas ══
 // Reglas:
 //  · Cada día, si trabajan 4 o más, toda zona tiene al menos 1 persona.
-//  · Si salen 2 temprano el mismo día: una a TV y otra a Línea Blanca
-//    (si salen más de 2, todos los que salen temprano van a TV/Línea Blanca).
+//  · Quien sale temprano va a TV o Línea Blanca; si salen 2 el mismo día,
+//    uno a TV y otro a Línea Blanca (si son más, todos a TV/Línea Blanca).
 //  · En la semana, cada persona pasa al menos 1 vez por cada zona.
 //  · El resto se reparte parejo y sin repetir zona en días seguidos.
 function puntaje(turno, asig) {
@@ -155,7 +155,9 @@ function puntaje(turno, asig) {
       const zt = tempranos.map(x => asig[x][d]);
       if (!zt.includes('TV') || !zt.includes('LB')) { p += 1000; avisos.push(`${DIAS[d]}: los que salen temprano deben quedar en TV y Línea Blanca`); }
       zt.forEach(z => { if (z !== 'TV' && z !== 'LB') p += 400; });
-    } else if (tempranos.length === 1 && !['TV', 'LB'].includes(asig[tempranos[0]][d])) p += 15;
+    } else if (tempranos.length === 1 && !['TV', 'LB'].includes(asig[tempranos[0]][d])) {
+      p += 1000; avisos.push(`${DIAS[d]}: ${tempranos[0]} sale temprano y debe quedar en TV o Línea Blanca`);
+    }
     // Reparto parejo de la gente dentro del día
     const prom = trabajan.length / 4;
     ZONAS.forEach(z => { p += 4 * (cuenta[z.id] - prom) ** 2; });

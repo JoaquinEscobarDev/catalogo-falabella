@@ -43,6 +43,7 @@
     ['J11111001', 'Calefacción', 5.12],
     ['J11111002', 'Calienta cama', 19.28],
     ['J11111003', 'Aire acondicionado', 8.96],
+    ['J11140000', 'Relojes / smartwatch', 7.60], // provisorio: J1114 (accesorios), mismo % que Accesorios computación
     ['J11111004', 'Ventiladores', 24.80], // código provisorio (en la tabla venía como J1110…)
   ].map(([codigo, nombre, factor]) => ({ codigo, nombre, factor }));
 
@@ -51,6 +52,7 @@
 
   // Reglas por nombre del producto (primero las más específicas).
   const REGLAS = [
+    [/smartwatch|smart watch|reloj|\bwatch\b|smartband|smart band|\bband \d|forerunner|fenix|venu|instinct|amazfit|mi band/, 'J11140000'],
     [/barra de sonido|soundbar|sound bar|home ?theat|home cine/, 'J11110201'],
     [/subwoofer|minicomponente|equipo de (musica|sonido)|tornamesa/, 'J11110202'],
     [/car ?audio|radio (de )?auto/, 'J11110206'],
@@ -93,6 +95,7 @@
   // Si el nombre no alcanza, la categoría del catálogo decide.
   const POR_CATEGORIA = {
     'TV': 'J11110101',
+    'Relojes': 'J11140000',
     'Connect': 'J11110502',
     'Consolas': 'J11110407',
     'Cuidado Personal': 'J11110902',

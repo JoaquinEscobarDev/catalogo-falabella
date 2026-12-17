@@ -41,6 +41,7 @@
     .px-cell { height: 40px; border-radius: 8px; text-align: center; font-size: .7rem; font-weight: 800; position: relative;
       display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1;
       background: color-mix(in srgb, var(--c, transparent) 24%, var(--surface-2)); color: var(--c, var(--texto-suave)); }
+    .px-cell .dos { font-size: .56rem; line-height: 1.15; }
     .px-cell.libre { background: transparent; border: 1px dashed var(--borde); color: var(--texto-suave); font-weight: 600; }
     .px-cell.edit { cursor: pointer; outline: 1px solid color-mix(in srgb, var(--px) 40%, transparent); }
     .px-cell .t { font-size: .6rem; margin-top: 1px; }
@@ -133,11 +134,25 @@ let editando = false;    // la jefa puede tocar celdas para cambiar zona
 
 // ══ Reparto de zonas ══
 // Reglas:
-//  · Cada día, si trabajan 4 o más, toda zona tiene al menos 1 persona.
+//  · Cada día toda zona tiene al menos 1 persona. Si trabajan solo 3,
+//    quien está en Connect cubre también Computación (CON + COMP).
+//  · Idealmente cada uno pasa 1 sola vez por Connect en la semana.
 //  · Quien sale temprano va a TV o Línea Blanca; si salen 2 el mismo día,
 //    uno a TV y otro a Línea Blanca (si son más, todos a TV/Línea Blanca).
 //  · En la semana, cada persona pasa al menos 1 vez por cada zona.
 //  · El resto se reparte parejo y sin repetir zona en días seguidos.
+// Zonas que cubre una persona ese día (con 3 o menos, Connect cubre también Compu)
+function cubre(turno, asig, x, d) {
+  const z = asig[x][d];
+  if (!z) return [];
+  const n = PERSONAS.filter(o => turno[o][d] !== 'L').length;
+  return z === 'CON' && n <= 3 ? ['CON', 'COMP'] : [z];
+}
+const etiqueta = (turno, asig, x, d) => {
+  const c = cubre(turno, asig, x, d);
+  return c.length > 1 ? `<span class="dos">${c.map(id => zona(id).corto).join('<br>+')}</span>` : zona(c[0]).corto;
+};
+
 function puntaje(turno, asig) {
   let p = 0;
   const avisos = [];
@@ -145,8 +160,8 @@ function puntaje(turno, asig) {
     const trabajan = PERSONAS.filter(x => turno[x][d] !== 'L');
     const tempranos = trabajan.filter(x => turno[x][d] === 'T');
     const cuenta = Object.fromEntries(ZONAS.map(z => [z.id, 0]));
-    trabajan.forEach(x => cuenta[asig[x][d]]++);
-    if (trabajan.length >= 4) ZONAS.forEach(z => { if (!cuenta[z.id]) { p += 1000; avisos.push(`${DIAS[d]}: ${z.nombre} queda sin nadie`); } });
+    trabajan.forEach(x => cubre(turno, asig, x, d).forEach(z => cuenta[z]++));
+    if (trabajan.length >= 3) ZONAS.forEach(z => { if (!cuenta[z.id]) { p += 1000; avisos.push(`${DIAS[d]}: ${z.nombre} queda sin nadie`); } });
     else if (trabajan.length) {
       const vacias = ZONAS.filter(z => !cuenta[z.id]).length;
       p += 200 * Math.max(0, vacias - (4 - trabajan.length));
@@ -159,17 +174,18 @@ function puntaje(turno, asig) {
       p += 1000; avisos.push(`${DIAS[d]}: ${tempranos[0]} sale temprano y debe quedar en TV o Línea Blanca`);
     }
     // Reparto parejo de la gente dentro del día
-    const prom = trabajan.length / 4;
+    const prom = Object.values(cuenta).reduce((a, b) => a + b, 0) / 4;
     ZONAS.forEach(z => { p += 4 * (cuenta[z.id] - prom) ** 2; });
   }
   for (const x of PERSONAS) {
     const dias = [0, 1, 2, 3, 4, 5, 6].filter(d => turno[x][d] !== 'L');
     const veces = Object.fromEntries(ZONAS.map(z => [z.id, 0]));
-    dias.forEach(d => veces[asig[x][d]]++);
+    dias.forEach(d => cubre(turno, asig, x, d).forEach(z => veces[z]++));
     const faltan = ZONAS.filter(z => !veces[z.id]);
     if (dias.length >= 4) faltan.forEach(z => { p += 300; avisos.push(`${x} no pasa por ${z.nombre} esta semana`); });
     else p += 300 * Math.max(0, faltan.length - (4 - dias.length));
     ZONAS.forEach(z => { if (veces[z.id] > 2) p += 10 * (veces[z.id] - 2); });
+    if (veces.CON > 1) p += 25 * (veces.CON - 1);
     for (let i = 1; i < dias.length; i++) if (asig[x][dias[i]] === asig[x][dias[i - 1]] && dias[i] === dias[i - 1] + 1) p += 6;
   }
   return { p, avisos: [...new Set(avisos)] };
@@ -233,7 +249,7 @@ function render() {
   const d0 = idxHoy >= 0 && idxHoy < 7 ? idxHoy : 0;
   html += `<div class="px-card"><h2>${idxHoy === d0 ? 'Hoy' : DIAS[d0] + ' ' + corta(sumarDias(semana, d0))} · zonas</h2><div class="px-hoy">` +
     ZONAS.map(z => {
-      const gente = PERSONAS.filter(x => turno[x][d0] !== 'L' && asignacion[x][d0] === z.id)
+      const gente = PERSONAS.filter(x => turno[x][d0] !== 'L' && cubre(turno, asignacion, x, d0).includes(z.id))
         .map(x => `${esc(x)}${turno[x][d0] === 'T' ? ' ⏰' : ''}`);
       return `<div class="px-zona" style="--c:var(--z-${z.id})"><b>${z.icono} ${z.nombre}</b><span>${gente.length ? gente.join(', ') : '<span class="vacio">Sin nadie</span>'}</span></div>`;
     }).join('') + '</div></div>';
@@ -244,16 +260,16 @@ function render() {
     PERSONAS.map(x => `<tr><td>${esc(x)}</td>` + DIAS.map((_, d) => {
       if (turno[x][d] === 'L') return `<td><div class="px-cell libre">Libre</div></td>`;
       const z = zona(asignacion[x][d]);
-      return `<td><div class="px-cell ${editando ? 'edit' : ''}" data-x="${esc(x)}" data-d="${d}" style="--c:var(--z-${z.id})">${z.corto}${turno[x][d] === 'T' ? '<span class="t">⏰</span>' : ''}</div></td>`;
+      return `<td><div class="px-cell ${editando ? 'edit' : ''}" data-x="${esc(x)}" data-d="${d}" style="--c:var(--z-${z.id})">${etiqueta(turno, asignacion, x, d)}${turno[x][d] === 'T' ? '<span class="t">⏰</span>' : ''}</div></td>`;
     }).join('') + '</tr>').join('') + '</tbody></table>' +
-    `<div class="px-leyenda">${ZONAS.map(z => `<span style="--c:var(--z-${z.id})"><i></i>${z.corto} = ${z.nombre}</span>`).join('')}<span>⏰ sale temprano</span></div>` +
+    `<div class="px-leyenda">${ZONAS.map(z => `<span style="--c:var(--z-${z.id})"><i></i>${z.corto} = ${z.nombre}</span>`).join('')}<span>⏰ sale temprano</span><span>CON+COMP = con 3 personas, Connect cubre también Compu</span></div>` +
     (editando ? '<p class="px-hint" style="margin:10px 0 0">✏️ Tocá una celda para cambiar la zona.</p>' : '') + '</div>';
 
   // Cobertura
   const { avisos } = puntaje(turno, asignacion);
   html += `<div class="px-card"><h2>Veces en cada zona</h2><table class="px-cob"><thead><tr><th></th>${ZONAS.map(z => `<th>${z.corto}</th>`).join('')}</tr></thead><tbody>` +
     PERSONAS.map(x => `<tr><td>${esc(x)}</td>` + ZONAS.map(z => {
-      const n = [0, 1, 2, 3, 4, 5, 6].filter(d => turno[x][d] !== 'L' && asignacion[x][d] === z.id).length;
+      const n = [0, 1, 2, 3, 4, 5, 6].filter(d => turno[x][d] !== 'L' && cubre(turno, asignacion, x, d).includes(z.id)).length;
       return `<td class="${n ? '' : 'falta'}">${n || '✗'}</td>`;
     }).join('') + '</tr>').join('') + '</tbody></table>' +
     (avisos.length ? `<div class="px-avisos">${avisos.map(a => `<span>⚠️ ${esc(a)}</span>`).join('')}</div>` : '<div class="px-avisos" style="color:var(--verde)">✓ Todos pasan por todas las zonas.</div>') + '</div>';

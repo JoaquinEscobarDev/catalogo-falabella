@@ -72,17 +72,19 @@
     [/estufa|calefactor|radiador|termoventilador|panel calefactor/, 'J11111001'],
     [/impresora|multifuncional|ecotank|smart tank|ink tank/, 'J11110404'],
     [/monitor/, 'J11110403'],
-    [/notebook|laptop|macbook|chromebook|ideapad|vivobook|zenbook|galaxy book/, 'J11110402'],
+    [/notebook|laptop|macbook|\bmac\b|chromebook|ideapad|vivobook|zenbook|galaxy book/, 'J11110402'],
     [/all in one|all-in-one|desktop|computador de escritorio|\bpc gamer\b/, 'J11110401'],
     [/tablet|\bipad\b|galaxy tab|redmi pad|xiaomi pad|matepad|idea ?tab|honor pad|lenovo tab/, 'J11110406'],
     [/playstation|\bps5\b|xbox|nintendo|switch 2|consola/, 'J11110407'],
     [/celular|smartphone|iphone|galaxy [asz]\d|redmi note|motorola|honor|xiaomi \d/, 'J11110502'],
     [/telefono (fijo|inalambrico)/, 'J11110501'],
+    [/telefono|\bcel\b|samsung galaxy|galaxy|pixel/, 'J11110502'],
     [/camara (de )?video|videocamara|gopro|action cam/, 'J11110302'],
     [/camara/, 'J11110301'],
     [/audifono|earbuds|buds|in ear|over ear|headphone|headset/, 'J11110207'],
     [/parlante|speaker|boombox/, 'J11110203'],
     [/disco (duro|externo)|\bssd\b|pendrive|mouse|teclado|webcam/, 'J11110405'],
+    [/cafetera|sandwichera|panini|hervidor|tetera electrica|licuadora|batidora|freidora|air ?fryer|tostador|arrocera|olla|procesador(a)? de alimentos|minipimer|juguera|extractor de jugo|parrilla electrica|waflera|horno electrico|plancha(?! (de )?pelo)/, 'J11110901'],
     [/secador|alisador|ondulador|plancha (de )?pelo|rizador|depilad|afeitad|cortapelo|corta pelo|recortador|trimmer|multigroom|cepillo (secador|alisador|modelador)/, 'J11110902'],
   ];
 
@@ -119,5 +121,5 @@
   const netoSinIva = valor => Math.round(valor / (1 + IVA));
   const comisionGext = (valor, tipo) => (valor > 0 && tipo ? Math.round(valor / (1 + IVA) * tipo.factor / 100) : null);
 
-  window.GEXT = { FACTORES, tipoGext, netoSinIva, comisionGext, IVA };
+  window.GEXT = { FACTORES, porCodigo, tipoGext, netoSinIva, comisionGext, IVA };
 })();

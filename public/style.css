@@ -1608,3 +1608,9 @@ main {
 
 .garantia-com { margin-left: 6px; color: var(--verde); font-weight: 700; }
 .garantia-tipo { display: block; width: 100%; color: var(--texto-suave); font-size: .68rem; margin-top: 2px; }
+
+.puestos-btn { margin-top: 10px; border-color: rgba(188,140,255,.45);
+  background: linear-gradient(135deg, rgba(188,140,255,.14), rgba(188,140,255,.03) 60%), var(--surface); }
+.puestos-btn .gext-icon { background: rgba(188,140,255,.16); }
+.puestos-btn .gext-flecha { color: var(--morado); }
+@media (hover: hover) { .puestos-btn:hover { border-color: var(--morado); } }

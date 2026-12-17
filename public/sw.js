@@ -1,8 +1,8 @@
-const CACHE = 'catalogo-v25';
+const CACHE = 'catalogo-v26';
 
 // index.html NO está en esta lista: siempre debe venir de la red para
 // evitar desincronización entre HTML cacheado y JS/CSS nuevos.
-const STATIC_ASSETS = ['/style.css', '/app.js', '/manifest.json', '/icon.svg'];
+const STATIC_ASSETS = ['/style.css', '/app.js', '/gext.js', '/manifest.json', '/icon.svg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(STATIC_ASSETS)));

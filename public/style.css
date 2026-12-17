@@ -1605,3 +1605,6 @@ main {
 .calc-btn .gext-icon { background: rgba(121,192,255,.16); }
 .calc-btn .gext-flecha { color: var(--azul); }
 @media (hover: hover) { .calc-btn:hover { border-color: var(--azul); } }
+
+.garantia-com { margin-left: 6px; color: var(--verde); font-weight: 700; }
+.garantia-tipo { display: block; width: 100%; color: var(--texto-suave); font-size: .68rem; margin-top: 2px; }

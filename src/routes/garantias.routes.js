@@ -58,6 +58,17 @@ router.get('/garantias', asyncHandler(async (req, res) => {
   res.json({ vendedores: vend.rows, registros: regs.rows });
 }));
 
+// Precios de garantía de los productos del catálogo: sirven para sugerir el
+// tipo de una garantía según su monto (junto con lo ya anotado).
+router.get('/garantias/precios', asyncHandler(async (req, res) => {
+  const { rows } = await db.query(`
+    SELECT p.nombre, c.nombre AS categoria, p.subcategoria,
+           p.garantia_1a AS g1, p.garantia_2a AS g2, p.garantia_3a AS g3
+    FROM products p JOIN categories c ON c.id = p.category_id
+    WHERE p.nombre IS NOT NULL AND COALESCE(p.garantia_1a, p.garantia_2a, p.garantia_3a) IS NOT NULL`);
+  res.set('Cache-Control', 'public, max-age=600').json(rows);
+}));
+
 // Solo valida el código (para entrar al formulario).
 router.post('/garantias/validar', asyncHandler(async (req, res) => {
   const v = await verificar(req.body?.vendedorId, req.body?.codigo);

@@ -72,6 +72,12 @@
     .gx-prev { margin-top: 8px; font-size: .85rem; color: var(--texto-suave); }
     .gx-prev b { color: var(--verde); }
     select.gx-input { appearance: auto; }
+    .gx-sug { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; font-size: .78rem; color: var(--texto-suave); }
+    .gx-sug button { border: 1px solid var(--borde); background: var(--surface-2); color: var(--texto); border-radius: 999px;
+      padding: 5px 10px; font-size: .78rem; font-weight: 600; cursor: pointer; font-family: inherit; }
+    .gx-sug button.on { border-color: var(--gx); background: color-mix(in srgb, var(--gx) 20%, var(--surface-2)); }
+    .gx-sug button small { color: var(--texto-suave); font-weight: 500; }
+    .gx-row-tipo.prob { color: var(--azul, #79c0ff); }
     .gx-vmonto { font-size: 1.45rem; font-weight: 800; margin-top: 8px; line-height: 1.1; }
     .gx-vcard.lider { border-color: color-mix(in srgb, var(--gx) 55%, var(--borde)); background: linear-gradient(160deg, var(--gx-glow), transparent 70%), var(--surface); }
 
@@ -243,6 +249,45 @@ const comisionDe = r => { const t = tipoDe(r); return t && r.monto > 0 ? GEXT.co
 const pct = f => f.toLocaleString('es-CL', { minimumFractionDigits: 2 }) + '%';
 const opcionesTipo = sel => GEXT.FACTORES.slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
   .map(f => `<option value="${f.codigo}" ${f.codigo === sel ? 'selected' : ''}>${esc(f.nombre)} · ${pct(f.factor)}</option>`).join('');
+// ══ Sugerencias de tipo según el monto ══
+// Cada garantía ya categorizada (peso 3) y cada precio de garantía del
+// catálogo (peso 1) es una referencia "precio → tipo". Para un monto nuevo se
+// suman las referencias con precio parecido; mientras más se anota, mejor sugiere.
+let preciosCatalogo = [];
+let referencias = [];
+function armarReferencias() {
+  const refs = [];
+  for (const r of registros) {
+    if (r.ajuste || !r.monto || !r.cantidad) continue;
+    const t = tipoDe(r);
+    if (t) refs.push({ precio: r.monto / r.cantidad, codigo: t.codigo, peso: 3, real: true });
+  }
+  for (const p of preciosCatalogo) {
+    const t = GEXT.tipoGext(p.nombre, p.categoria, p.subcategoria);
+    if (!t) continue;
+    for (const g of [p.g1, p.g2, p.g3]) if (g > 0) refs.push({ precio: g, codigo: t.codigo, peso: 1 });
+  }
+  referencias = refs;
+}
+function sugerirTipos(monto, cantidad = 1) {
+  const u = monto / Math.max(1, cantidad);
+  if (!(u > 0)) return [];
+  const acc = {};
+  for (const ref of referencias) {
+    const x = Math.log(u / ref.precio) / 0.05;           // ±5 % ≈ casi igual
+    const w = ref.peso * Math.exp(-x * x);
+    if (w < 0.01) continue;
+    const a = acc[ref.codigo] ||= { tipo: GEXT.porCodigo[ref.codigo], score: 0, vecesExactas: 0 };
+    a.score += w;
+    if (ref.real && Math.abs(ref.precio - u) < 1) a.vecesExactas++;
+  }
+  const lista = Object.values(acc).sort((a, b) => b.score - a.score);
+  const total = lista.reduce((s, a) => s + a.score, 0);
+  return lista.slice(0, 3).map(a => ({ ...a, prob: a.score / total }));
+}
+// Sugerencia "segura" para mostrar en registros sin categoría
+const probableDe = r => (!r.ajuste && r.monto && !tipoDe(r) ? sugerirTipos(r.monto, r.cantidad)[0] || null : null);
+
 const colorDe = id => COLORES[Math.max(0, vendedores.findIndex(v => v.id === id)) % COLORES.length];
 const nombreDe = id => vendedores.find(v => v.id === id)?.nombre || '?';
 
@@ -256,13 +301,15 @@ function fechaLarga(f) {
 }
 
 async function cargar() {
-  // Se trae el mes anterior completo + este mes: alcanza para todos los filtros.
-  const desde = [rango('mesant')[0], rango('pagoant')[0]].sort()[0];
+  // Se trae todo lo anotado (alimenta las sugerencias por monto) y los
+  // precios de garantía del catálogo.
+  fetch('/api/garantias/precios').then(r => r.json()).then(p => { preciosCatalogo = p; armarReferencias(); render(); }).catch(() => {});
   try {
-    const r = await fetch(`/api/garantias?desde=${desde}`);
+    const r = await fetch('/api/garantias');
     const d = await r.json();
     vendedores = d.vendedores || [];
     registros = d.registros || [];
+    armarReferencias();
   } catch {
     $('lista').innerHTML = '<div class="gx-vacio">No se pudo cargar. Revisá la conexión.</div>';
     return;
@@ -282,12 +329,14 @@ function render() {
   const sinTipo = enRango.filter(r => !tipoDe(r) && r.monto);
   const totCom = enRango.reduce((s, r) => s + comisionDe(r), 0);
   const montoSin = sinTipo.reduce((s, r) => s + r.monto, 0);
+  const estimado = sinTipo.reduce((s, r) => { const p = probableDe(r); return s + (p ? GEXT.comisionGext(r.monto, p.tipo) : 0); }, 0);
   $('pagoCard').innerHTML = `
     <div>
       <div class="t">💰 Comisión del período · todos</div>
       <div class="n">${pesos(totCom)}</div>
       <div class="s">Valor sin IVA × % según el tipo de producto</div>
       ${sinTipo.length ? `<div class="s warn">⚠️ ${pesos(montoSin)} sin categoría (${sinTipo.length} ${sinTipo.length === 1 ? 'registro' : 'registros'}): no suman comisión. Tocá cada uno abajo para asignarle tipo.</div>` : ''}
+      ${estimado ? `<div class="s">💡 Si se confirman las sugerencias por monto: <b style="color:var(--texto)">${pesos(totCom + estimado)}</b> aprox.</div>` : ''}
     </div>`;
   const deHoy = id => registros.filter(r => r.vendedor_id === id && r.fecha === hoy).reduce((s, r) => s + r.cantidad, 0);
   // Ranking por monto vendido en el período (empate: más garantías primero).
@@ -366,7 +415,7 @@ function render() {
             <div class="gx-row-body" data-edit="${r.id}">
               <div class="gx-row-main">${r.ajuste ? `Ajuste · ${pesos(r.monto || 0)}` : `${r.cantidad} ${r.cantidad === 1 ? 'garantía' : 'garantías'}${r.monto ? ` · ${pesos(r.monto)}` : ''}`}</div>
               ${r.nota ? `<div class="gx-row-nota">${esc(r.nota)}</div>` : ''}
-              ${r.ajuste ? '' : (t => t ? `<div class="gx-row-tipo">${esc(t.nombre)} ${pct(t.factor)} · comisión <b>${pesos(comisionDe(r))}</b></div>` : '<div class="gx-row-tipo sin">⚠️ Sin categoría · tocá para asignar</div>')(tipoDe(r))}
+              ${r.ajuste ? '' : (t => t ? `<div class="gx-row-tipo">${esc(t.nombre)} ${pct(t.factor)} · comisión <b>${pesos(comisionDe(r))}</b></div>` : (p => p ? `<div class="gx-row-tipo prob">💡 ¿${esc(p.tipo.nombre)}? (por monto) · tocá para confirmar</div>` : '<div class="gx-row-tipo sin">⚠️ Sin categoría · tocá para asignar</div>')(probableDe(r)))(tipoDe(r))}
             </div>
             <button class="gx-del" data-id="${r.id}" title="Borrar">🗑</button>
           </div>`).join('')}
@@ -450,6 +499,7 @@ function abrirFormulario() {
     <input class="gx-input" id="nota" maxlength="200" placeholder="Ej: TV 55&quot; Samsung, iPhone 17, Cafetera">
     <label class="gx-label" for="tipo">Tipo (para el %)</label>
     <select class="gx-input" id="tipo"><option value="">Elegí el tipo…</option>${opcionesTipo('')}</select>
+    <div class="gx-sug" id="sug"></div>
     <div class="gx-prev" id="prev"></div>
     <button class="gx-submit" id="btnGuardar">Guardar</button>
     <div class="gx-msg" id="msg"></div>`);
@@ -460,8 +510,9 @@ function abrirFormulario() {
     const n = e.target.value.replace(/\D/g, '');
     e.target.value = n ? '$' + Number(n).toLocaleString('es-CL') : '';
   });
-  conTipo('nota', 'tipo', 'prev', () => Number($('monto').value.replace(/\D/g, '')));
-  $('monto').addEventListener('input', () => $('tipo').dispatchEvent(new Event('change')));
+  conTipo('nota', 'tipo', 'prev', 'sug', () => Number($('monto').value.replace(/\D/g, '')), () => parseInt(cant.value, 10) || 1);
+  ['monto', 'cantidad'].forEach(i => $(i).addEventListener('input', () => $('tipo').dispatchEvent(new CustomEvent('recalc'))));
+  [$('menos'), $('mas')].forEach(b => b.addEventListener('click', () => $('tipo').dispatchEvent(new CustomEvent('recalc'))));
   $('btnSalir').onclick = () => { sesion = null; abrirLogin(); };
   $('btnGuardar').onclick = async () => {
     if (!Number($('monto').value.replace(/\D/g, ''))) { $('monto').focus(); return msg('Ingresá el monto de las garantías (cuenta para el ranking)', 'err'); }
@@ -484,28 +535,38 @@ function abrirFormulario() {
       registros.unshift(d.registro);
       render();
       msg(`✓ ${d.registro.cantidad} ${d.registro.cantidad === 1 ? 'garantía anotada' : 'garantías anotadas'}`, 'ok');
-      cant.value = 1; $('monto').value = ''; $('nota').value = ''; $('tipo').value = ''; $('prev').textContent = '';
+      armarReferencias();
+      cant.value = 1; $('monto').value = ''; $('nota').value = ''; $('tipo').value = ''; $('prev').textContent = ''; $('sug').innerHTML = '';
       setTimeout(cerrar, 900);
     } catch { msg('Error de red', 'err'); }
     finally { if ($('btnGuardar')) $('btnGuardar').disabled = false; }
   };
 }
 
-// Al escribir el producto se sugiere el tipo (si no lo eligieron a mano) y se muestra la comisión.
-function conTipo(idNota, idTipo, idPrev, valor) {
+// El tipo se elige así (de más a menos seguro):
+//  1. a mano en la lista, 2. por el nombre del producto, 3. por el monto
+//  (según lo anotado antes y los precios del catálogo). Las sugerencias por
+//  monto aparecen como botones para tocar.
+function conTipo(idNota, idTipo, idPrev, idSug, valor, cantidad = () => 1) {
   let manual = !!$(idTipo).value;
-  const prev = () => {
-    const t = GEXT.porCodigo[$(idTipo).value], v = valor();
-    $(idPrev).innerHTML = t ? `${esc(t.nombre)} ${pct(t.factor)}${v ? ` · comisión <b>${pesos(GEXT.comisionGext(v, t))}</b>` : ''}` : '';
+  const actualizar = () => {
+    const v = valor();
+    const porNombre = GEXT.tipoGext($(idNota).value);
+    const sugs = v ? sugerirTipos(v, cantidad()) : [];
+    if (!manual) {
+      const auto = porNombre || (sugs[0] && sugs[0].prob >= 0.5 ? sugs[0].tipo : null);
+      $(idTipo).value = auto ? auto.codigo : '';
+    }
+    const t = GEXT.porCodigo[$(idTipo).value];
+    const origen = manual ? '' : porNombre ? ' · por el nombre' : t ? ' · sugerido por el monto' : '';
+    $(idPrev).innerHTML = t ? `${esc(t.nombre)} ${pct(t.factor)}${v ? ` · comisión <b>${pesos(GEXT.comisionGext(v, t))}</b>` : ''}<small>${origen}</small>` : '';
+    $(idSug).innerHTML = sugs.length && !porNombre ? '💡 Por el monto:' + sugs.map(x => `<button type="button" data-c="${x.tipo.codigo}" class="${x.tipo.codigo === $(idTipo).value ? 'on' : ''}">${esc(x.tipo.nombre)} <small>${Math.round(x.prob * 100)}%${x.vecesExactas ? ` · ${x.vecesExactas}× igual` : ''}</small></button>`).join('') : '';
+    $(idSug).querySelectorAll('button').forEach(b => b.onclick = () => { $(idTipo).value = b.dataset.c; manual = true; actualizar(); });
   };
-  $(idNota).addEventListener('input', () => {
-    if (manual) return;
-    const t = GEXT.tipoGext($(idNota).value);
-    $(idTipo).value = t ? t.codigo : '';
-    prev();
-  });
-  $(idTipo).addEventListener('change', e => { if (e.isTrusted) manual = !!$(idTipo).value; prev(); });
-  prev();
+  $(idNota).addEventListener('input', actualizar);
+  $(idTipo).addEventListener('change', e => { if (e.isTrusted) manual = !!$(idTipo).value; actualizar(); });
+  $(idTipo).addEventListener('recalc', actualizar);
+  actualizar();
 }
 
 // Editar producto / tipo de un registro (sirve para categorizar los antiguos)
@@ -519,13 +580,14 @@ function abrirEditar(id) {
     <label class="gx-label" for="enota">Producto</label>
     <input class="gx-input" id="enota" maxlength="200" value="${esc(r.nota || '')}" placeholder="Ej: TV 55&quot; Samsung">
     <label class="gx-label" for="etipo">Tipo (para el %)</label>
-    <select class="gx-input" id="etipo"><option value="">Elegí el tipo…</option>${opcionesTipo(t?.codigo || '')}</select>
+    <select class="gx-input" id="etipo"><option value="">Elegí el tipo…</option>${opcionesTipo(r.tipo || '')}</select>
+    <div class="gx-sug" id="esug"></div>
     <div class="gx-prev" id="eprev"></div>
     <label class="gx-label" for="codigo">Código de ${esc(nombreDe(r.vendedor_id))}</label>
     <input class="gx-input gx-codigo" id="codigo" type="password" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="••••••">
     <button class="gx-submit" id="btnEditar">Guardar</button>
     <div class="gx-msg" id="msg"></div>`);
-  conTipo('enota', 'etipo', 'eprev', () => r.monto || 0);
+  conTipo('enota', 'etipo', 'eprev', 'esug', () => r.monto || 0, () => r.cantidad || 1);
   if (sesion && sesion.vendedor.id === r.vendedor_id) $('codigo').value = sesion.codigo;
   $('btnEditar').onclick = async () => {
     if (!$('etipo').value) return msg('Elegí el tipo de producto', 'err');
@@ -536,6 +598,7 @@ function abrirEditar(id) {
       const d = await res.json();
       if (!res.ok) return msg(d.error || 'No se pudo guardar', 'err');
       Object.assign(r, d.registro);
+      armarReferencias();
       render();
       cerrar();
     } catch { msg('Error de red', 'err'); }

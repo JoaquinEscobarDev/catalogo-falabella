@@ -57,6 +57,21 @@
     .gx-vtotal small { font-size: .8rem; font-weight: 600; color: var(--texto-suave); margin-left: 4px; }
     .gx-vsub { color: var(--texto-suave); font-size: .78rem; margin-top: 6px; }
     .gx-medalla { margin-left: auto; font-size: 1.05rem; }
+    .gx-vcom { margin-top: 6px; font-size: .8rem; color: var(--texto-suave); }
+    .gx-vcom b { color: var(--verde); font-size: .95rem; }
+    .gx-pago { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+      background: linear-gradient(160deg, rgba(63,185,80,.12), transparent 70%), var(--surface); }
+    .gx-pago .t { font-size: .78rem; font-weight: 700; color: var(--texto-suave); text-transform: uppercase; letter-spacing: .05em; }
+    .gx-pago .n { font-size: 1.9rem; font-weight: 800; color: var(--verde); line-height: 1.1; margin-top: 4px; }
+    .gx-pago .s { font-size: .78rem; color: var(--texto-suave); margin-top: 4px; }
+    .gx-pago .s.warn { color: var(--amarillo, #e3b341); }
+    .gx-row-body { cursor: pointer; }
+    .gx-row-tipo { font-size: .78rem; color: var(--texto-suave); }
+    .gx-row-tipo b { color: var(--verde); }
+    .gx-row-tipo.sin { color: var(--amarillo, #e3b341); }
+    .gx-prev { margin-top: 8px; font-size: .85rem; color: var(--texto-suave); }
+    .gx-prev b { color: var(--verde); }
+    select.gx-input { appearance: auto; }
     .gx-vmonto { font-size: 1.45rem; font-weight: 800; margin-top: 8px; line-height: 1.1; }
     .gx-vcard.lider { border-color: color-mix(in srgb, var(--gx) 55%, var(--borde)); background: linear-gradient(160deg, var(--gx-glow), transparent 70%), var(--surface); }
 
@@ -138,6 +153,7 @@
       .gx-vcard { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; padding: 12px 14px 12px 16px; }
       .gx-vnombre { grid-column: 1; }
       .gx-vsub { grid-column: 1; margin-top: 3px; }
+      .gx-vcom { grid-column: 1 / span 2; margin-top: 4px; }
       .gx-vmonto { grid-column: 2; grid-row: 1 / span 2; margin: 0; font-size: 1.35rem; }
       .gx-medalla { margin-left: 4px; order: -1; margin-right: 2px; }
     }
@@ -163,6 +179,7 @@
     </div>
     <div class="gx-rango" id="rangoTxt"></div>
 
+    <section class="gx-card gx-pago" id="pagoCard"></section>
     <div class="gx-vend" id="vendCards"></div>
 
     <section class="gx-card">
@@ -183,6 +200,7 @@
     <div class="gx-sheet" id="sheet"></div>
   </div>
 
+<script src="/gext.js"></script>
 <script>
 const COLORES = ['#79c0ff', '#f0883e', '#3fb950', '#bc8cff', '#f778ba', '#e3b341'];
 const TZ = 'America/Santiago';
@@ -219,6 +237,12 @@ function rango(p) {
   const fin = sumarDias(`${a}-${String(m).padStart(2, '0')}-01`, -1);
   return [`${am}-${String(mm).padStart(2, '0')}-01`, fin];
 }
+// Tipo GEXT del registro: el elegido al anotar o, si no hay, deducido del producto.
+const tipoDe = r => (r.ajuste ? null : (r.tipo && GEXT.porCodigo[r.tipo]) || GEXT.tipoGext(r.nota) || null);
+const comisionDe = r => { const t = tipoDe(r); return t && r.monto > 0 ? GEXT.comisionGext(r.monto, t) : 0; };
+const pct = f => f.toLocaleString('es-CL', { minimumFractionDigits: 2 }) + '%';
+const opcionesTipo = sel => GEXT.FACTORES.slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+  .map(f => `<option value="${f.codigo}" ${f.codigo === sel ? 'selected' : ''}>${esc(f.nombre)} · ${pct(f.factor)}</option>`).join('');
 const colorDe = id => COLORES[Math.max(0, vendedores.findIndex(v => v.id === id)) % COLORES.length];
 const nombreDe = id => vendedores.find(v => v.id === id)?.nombre || '?';
 
@@ -254,6 +278,17 @@ function render() {
   // ── Tarjetas por vendedor ──
   const tot = id => enRango.filter(r => r.vendedor_id === id).reduce((s, r) => s + r.cantidad, 0);
   const monto = id => enRango.filter(r => r.vendedor_id === id).reduce((s, r) => s + (r.monto || 0), 0);
+  const comision = id => enRango.filter(r => r.vendedor_id === id).reduce((s, r) => s + comisionDe(r), 0);
+  const sinTipo = enRango.filter(r => !tipoDe(r) && r.monto);
+  const totCom = enRango.reduce((s, r) => s + comisionDe(r), 0);
+  const montoSin = sinTipo.reduce((s, r) => s + r.monto, 0);
+  $('pagoCard').innerHTML = `
+    <div>
+      <div class="t">💰 Comisión del período · todos</div>
+      <div class="n">${pesos(totCom)}</div>
+      <div class="s">Valor sin IVA × % según el tipo de producto</div>
+      ${sinTipo.length ? `<div class="s warn">⚠️ ${pesos(montoSin)} sin categoría (${sinTipo.length} ${sinTipo.length === 1 ? 'registro' : 'registros'}): no suman comisión. Tocá cada uno abajo para asignarle tipo.</div>` : ''}
+    </div>`;
   const deHoy = id => registros.filter(r => r.vendedor_id === id && r.fecha === hoy).reduce((s, r) => s + r.cantidad, 0);
   // Ranking por monto vendido en el período (empate: más garantías primero).
   const ranking = [...vendedores].sort((x, y) => monto(y.id) - monto(x.id) || tot(y.id) - tot(x.id));
@@ -266,6 +301,7 @@ function render() {
         <div class="gx-vnombre"><i></i>${esc(v.nombre)}${puesto >= 0 ? `<span class="gx-medalla">${MEDALLAS[puesto] || ''}</span>` : ''}</div>
         <div class="gx-vmonto">${pesos(m)}</div>
         <div class="gx-vsub">${t} ${t === 1 ? 'garantía' : 'garantías'} · hoy ${deHoy(v.id)}</div>
+        <div class="gx-vcom">Comisión <b>${pesos(comision(v.id))}</b></div>
       </div>`;
   }).join('');
 
@@ -327,14 +363,16 @@ function render() {
         ${del.map(r => `
           <div class="gx-row">
             <span class="gx-pill" style="--c:${colorDe(r.vendedor_id)}">${esc(nombreDe(r.vendedor_id))}</span>
-            <div class="gx-row-body">
+            <div class="gx-row-body" data-edit="${r.id}">
               <div class="gx-row-main">${r.ajuste ? `Ajuste · ${pesos(r.monto || 0)}` : `${r.cantidad} ${r.cantidad === 1 ? 'garantía' : 'garantías'}${r.monto ? ` · ${pesos(r.monto)}` : ''}`}</div>
               ${r.nota ? `<div class="gx-row-nota">${esc(r.nota)}</div>` : ''}
+              ${r.ajuste ? '' : (t => t ? `<div class="gx-row-tipo">${esc(t.nombre)} ${pct(t.factor)} · comisión <b>${pesos(comisionDe(r))}</b></div>` : '<div class="gx-row-tipo sin">⚠️ Sin categoría · tocá para asignar</div>')(tipoDe(r))}
             </div>
             <button class="gx-del" data-id="${r.id}" title="Borrar">🗑</button>
           </div>`).join('')}
       </div>`;
   }).join('');
+  $('lista').querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => abrirEditar(Number(b.dataset.edit))));
   $('lista').querySelectorAll('.gx-del').forEach(b => b.addEventListener('click', () => abrirBorrar(Number(b.dataset.id))));
 }
 
@@ -408,8 +446,11 @@ function abrirFormulario() {
         <input class="gx-input" id="monto" inputmode="numeric" placeholder="$0">
       </div>
     </div>
-    <label class="gx-label" for="nota">Nota (opcional)</label>
-    <input class="gx-input" id="nota" maxlength="200" placeholder="Ej: TV 55&quot; Samsung, 2 años">
+    <label class="gx-label" for="nota">Producto</label>
+    <input class="gx-input" id="nota" maxlength="200" placeholder="Ej: TV 55&quot; Samsung, iPhone 17, Cafetera">
+    <label class="gx-label" for="tipo">Tipo (para el %)</label>
+    <select class="gx-input" id="tipo"><option value="">Elegí el tipo…</option>${opcionesTipo('')}</select>
+    <div class="gx-prev" id="prev"></div>
     <button class="gx-submit" id="btnGuardar">Guardar</button>
     <div class="gx-msg" id="msg"></div>`);
   const cant = $('cantidad');
@@ -419,16 +460,20 @@ function abrirFormulario() {
     const n = e.target.value.replace(/\D/g, '');
     e.target.value = n ? '$' + Number(n).toLocaleString('es-CL') : '';
   });
+  conTipo('nota', 'tipo', 'prev', () => Number($('monto').value.replace(/\D/g, '')));
+  $('monto').addEventListener('input', () => $('tipo').dispatchEvent(new Event('change')));
   $('btnSalir').onclick = () => { sesion = null; abrirLogin(); };
   $('btnGuardar').onclick = async () => {
     if (!Number($('monto').value.replace(/\D/g, ''))) { $('monto').focus(); return msg('Ingresá el monto de las garantías (cuenta para el ranking)', 'err'); }
+    if (!$('nota').value.trim()) { $('nota').focus(); return msg('Escribí el producto', 'err'); }
+    if (!$('tipo').value) { $('tipo').focus(); return msg('Elegí el tipo de producto', 'err'); }
     $('btnGuardar').disabled = true;
     try {
       const r = await fetch('/api/garantias', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           vendedorId: v.id, codigo: sesion.codigo, fecha: $('fecha').value,
-          cantidad: cant.value, monto: $('monto').value.replace(/\D/g, ''), nota: $('nota').value,
+          cantidad: cant.value, monto: $('monto').value.replace(/\D/g, ''), nota: $('nota').value, tipo: $('tipo').value,
         }),
       });
       const d = await r.json();
@@ -439,10 +484,62 @@ function abrirFormulario() {
       registros.unshift(d.registro);
       render();
       msg(`✓ ${d.registro.cantidad} ${d.registro.cantidad === 1 ? 'garantía anotada' : 'garantías anotadas'}`, 'ok');
-      cant.value = 1; $('monto').value = ''; $('nota').value = '';
+      cant.value = 1; $('monto').value = ''; $('nota').value = ''; $('tipo').value = ''; $('prev').textContent = '';
       setTimeout(cerrar, 900);
     } catch { msg('Error de red', 'err'); }
     finally { if ($('btnGuardar')) $('btnGuardar').disabled = false; }
+  };
+}
+
+// Al escribir el producto se sugiere el tipo (si no lo eligieron a mano) y se muestra la comisión.
+function conTipo(idNota, idTipo, idPrev, valor) {
+  let manual = !!$(idTipo).value;
+  const prev = () => {
+    const t = GEXT.porCodigo[$(idTipo).value], v = valor();
+    $(idPrev).innerHTML = t ? `${esc(t.nombre)} ${pct(t.factor)}${v ? ` · comisión <b>${pesos(GEXT.comisionGext(v, t))}</b>` : ''}` : '';
+  };
+  $(idNota).addEventListener('input', () => {
+    if (manual) return;
+    const t = GEXT.tipoGext($(idNota).value);
+    $(idTipo).value = t ? t.codigo : '';
+    prev();
+  });
+  $(idTipo).addEventListener('change', e => { if (e.isTrusted) manual = !!$(idTipo).value; prev(); });
+  prev();
+}
+
+// Editar producto / tipo de un registro (sirve para categorizar los antiguos)
+function abrirEditar(id) {
+  const r = registros.find(x => x.id === id);
+  if (!r || r.ajuste) return;
+  const t = tipoDe(r);
+  abrir(`
+    ${cabecera('✏️ Producto y tipo')}
+    <p style="color:var(--texto-suave);font-size:.9rem">${esc(nombreDe(r.vendedor_id))} · ${fechaLarga(r.fecha)} · ${r.cantidad} ${r.cantidad === 1 ? 'garantía' : 'garantías'}${r.monto ? ` · ${pesos(r.monto)}` : ''}</p>
+    <label class="gx-label" for="enota">Producto</label>
+    <input class="gx-input" id="enota" maxlength="200" value="${esc(r.nota || '')}" placeholder="Ej: TV 55&quot; Samsung">
+    <label class="gx-label" for="etipo">Tipo (para el %)</label>
+    <select class="gx-input" id="etipo"><option value="">Elegí el tipo…</option>${opcionesTipo(t?.codigo || '')}</select>
+    <div class="gx-prev" id="eprev"></div>
+    <label class="gx-label" for="codigo">Código de ${esc(nombreDe(r.vendedor_id))}</label>
+    <input class="gx-input gx-codigo" id="codigo" type="password" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="••••••">
+    <button class="gx-submit" id="btnEditar">Guardar</button>
+    <div class="gx-msg" id="msg"></div>`);
+  conTipo('enota', 'etipo', 'eprev', () => r.monto || 0);
+  if (sesion && sesion.vendedor.id === r.vendedor_id) $('codigo').value = sesion.codigo;
+  $('btnEditar').onclick = async () => {
+    if (!$('etipo').value) return msg('Elegí el tipo de producto', 'err');
+    $('btnEditar').disabled = true;
+    try {
+      const res = await fetch(`/api/garantias/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ codigo: $('codigo').value.trim(), nota: $('enota').value, tipo: $('etipo').value }) });
+      const d = await res.json();
+      if (!res.ok) return msg(d.error || 'No se pudo guardar', 'err');
+      Object.assign(r, d.registro);
+      render();
+      cerrar();
+    } catch { msg('Error de red', 'err'); }
+    finally { if ($('btnEditar')) $('btnEditar').disabled = false; }
   };
 }
 

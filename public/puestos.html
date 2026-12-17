@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Puestos de la semana</title>
+  <link rel="stylesheet" href="/style.css">
+  <meta name="theme-color" content="#0d1117">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  <style>
+    :root { --px: #bc8cff; --px-glow: rgba(188,140,255,.13);
+      --z-LB: #79c0ff; --z-CON: #f0883e; --z-TV: #3fb950; --z-COMP: #e3b341; }
+    body { padding-bottom: 110px; }
+    .px-header { position: sticky; top: 0; z-index: 50; background: rgba(13,17,23,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--borde); }
+    .px-header-inner { max-width: 820px; margin: 0 auto; height: 58px; padding: 0 16px; display: flex; align-items: center; gap: 12px; }
+    .px-back { color: var(--texto-suave); text-decoration: none; font-weight: 600; font-size: .9rem; padding: 7px 12px; border: 1px solid var(--borde); border-radius: 8px; background: var(--surface-2); }
+    .px-title { font-size: 1.05rem; font-weight: 800; }
+    .px-main { max-width: 820px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+
+    .px-semana { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .px-semana button { width: 42px; height: 42px; border-radius: 10px; border: 1px solid var(--borde); background: var(--surface-2); color: var(--texto); font-size: 1.3rem; cursor: pointer; }
+    .px-semana-txt { text-align: center; font-weight: 800; }
+    .px-semana-txt small { display: block; color: var(--texto-suave); font-weight: 600; font-size: .78rem; margin-top: 2px; }
+
+    .px-card { background: var(--surface); border: 1px solid var(--borde); border-radius: var(--radius); padding: 14px; box-shadow: var(--sombra); }
+    .px-card h2 { font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--texto-suave); margin-bottom: 10px; }
+
+    /* Hoy */
+    .px-hoy { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .px-zona { border-radius: 10px; padding: 10px 12px; background: color-mix(in srgb, var(--c) 12%, var(--surface-2)); border-left: 4px solid var(--c); }
+    .px-zona b { display: block; font-size: .85rem; margin-bottom: 4px; }
+    .px-zona span { font-size: .9rem; font-weight: 700; }
+    .px-zona .vacio { color: var(--texto-suave); font-weight: 500; }
+
+    /* Grilla */
+    .px-grid { width: 100%; border-collapse: separate; border-spacing: 3px; table-layout: fixed; }
+    .px-grid th { font-size: .72rem; color: var(--texto-suave); font-weight: 700; padding: 2px 0; text-align: center; }
+    .px-grid th.hoy { color: var(--px); }
+    .px-grid th:first-child, .px-grid td:first-child { width: 62px; text-align: left; }
+    .px-grid td:first-child { font-weight: 700; font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .px-cell { height: 40px; border-radius: 8px; text-align: center; font-size: .7rem; font-weight: 800; position: relative;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1;
+      background: color-mix(in srgb, var(--c, transparent) 24%, var(--surface-2)); color: var(--c, var(--texto-suave)); }
+    .px-cell.libre { background: transparent; border: 1px dashed var(--borde); color: var(--texto-suave); font-weight: 600; }
+    .px-cell.edit { cursor: pointer; outline: 1px solid color-mix(in srgb, var(--px) 40%, transparent); }
+    .px-cell .t { font-size: .6rem; margin-top: 1px; }
+    .px-leyenda { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; font-size: .76rem; color: var(--texto-suave); }
+    .px-leyenda span { display: inline-flex; align-items: center; gap: 5px; }
+    .px-leyenda i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+
+    /* Cobertura */
+    .px-cob { width: 100%; border-collapse: collapse; font-size: .85rem; }
+    .px-cob th { font-size: .7rem; color: var(--texto-suave); text-transform: uppercase; padding: 4px; text-align: center; }
+    .px-cob th:first-child, .px-cob td:first-child { text-align: left; }
+    .px-cob td { padding: 6px 4px; border-top: 1px dashed var(--borde); text-align: center; font-weight: 700; }
+    .px-cob td.falta { color: var(--rojo); }
+    .px-avisos { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; font-size: .8rem; color: var(--amarillo); }
+
+    .px-vacio { text-align: center; color: var(--texto-suave); padding: 26px 10px; line-height: 1.5; }
+    .px-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+    .px-btn { border: 1px solid var(--borde); background: var(--surface-2); color: var(--texto); font-family: inherit; font-weight: 700; font-size: .88rem; border-radius: 10px; padding: 10px 14px; cursor: pointer; }
+    .px-btn.primary { background: var(--px); border-color: var(--px); color: #1a1030; }
+
+    .px-fab { position: fixed; right: 18px; bottom: 22px; z-index: 60; height: 56px; padding: 0 20px; border-radius: 28px; border: 0; cursor: pointer;
+      background: linear-gradient(145deg, #cfa6ff, #9a63f0); color: #1a1030; font-weight: 800; font-size: .95rem; font-family: inherit;
+      box-shadow: 0 8px 24px rgba(188,140,255,.35), 0 2px 8px rgba(0,0,0,.6); }
+
+    /* Modal */
+    .px-overlay { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,.6); display: none; align-items: flex-end; justify-content: center; }
+    .px-overlay.open { display: flex; }
+    .px-sheet { width: 100%; max-width: 560px; background: var(--surface); border: 1px solid var(--borde); border-radius: 18px 18px 0 0; padding: 18px 16px 24px; max-height: 94vh; overflow-y: auto; animation: fadeInUp .25s var(--ease) both; }
+    @media (min-width: 600px) { .px-overlay { align-items: center; } .px-sheet { border-radius: 18px; } }
+    .px-sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .px-x { background: var(--surface-2); border: 1px solid var(--borde); color: var(--texto); border-radius: 8px; width: 34px; height: 34px; cursor: pointer; }
+    .px-input { width: 100%; background: var(--bg); border: 1px solid var(--borde); color: var(--texto); border-radius: 10px; padding: 12px; font-size: 1.3rem; font-family: inherit; letter-spacing: .4em; text-align: center; font-weight: 700; }
+    .px-msg { min-height: 1.2em; margin-top: 10px; font-size: .85rem; text-align: center; }
+    .px-msg.err { color: var(--rojo); } .px-msg.ok { color: var(--verde); }
+    .px-hint { color: var(--texto-suave); font-size: .8rem; line-height: 1.4; margin-bottom: 10px; }
+    .px-tg { height: 40px; width: 100%; border-radius: 8px; border: 1px solid var(--borde); font-family: inherit; font-weight: 800; font-size: .9rem; cursor: pointer; padding: 0; }
+    .px-tg.L { font-size: .68rem; }
+    .px-tg.N { background: color-mix(in srgb, var(--verde) 20%, var(--surface-2)); color: var(--verde); }
+    .px-tg.T { background: color-mix(in srgb, var(--amarillo) 22%, var(--surface-2)); color: var(--amarillo); }
+    .px-tg.L { background: transparent; color: var(--texto-suave); border-style: dashed; }
+    .px-submit { width: 100%; margin-top: 16px; padding: 14px; border: 0; border-radius: 12px; cursor: pointer; background: var(--px); color: #1a1030; font-weight: 800; font-size: 1rem; font-family: inherit; }
+    .px-submit:disabled { opacity: .5; }
+  </style>
+</head>
+<body>
+  <header class="px-header">
+    <div class="px-header-inner">
+      <a class="px-back" href="/">← Catálogo</a>
+      <div class="px-title">🗺️ Puestos de la semana</div>
+    </div>
+  </header>
+
+  <main class="px-main">
+    <div class="px-semana">
+      <button id="semAnt" aria-label="Semana anterior">‹</button>
+      <div class="px-semana-txt" id="semTxt">…</div>
+      <button id="semSig" aria-label="Semana siguiente">›</button>
+    </div>
+    <div id="contenido"><div class="px-vacio">Cargando…</div></div>
+  </main>
+
+  <button class="px-fab" id="fab">✏️ Turno</button>
+  <div class="px-overlay" id="overlay"><div class="px-sheet" id="sheet"></div></div>
+
+<script>
+// ══ Datos fijos ══
+const PERSONAS = ['Joaquín', 'JP', 'Aileen', 'Vero', 'Jairo', 'Liss'];
+const ZONAS = [
+  { id: 'LB',   nombre: 'Línea Blanca', corto: 'LB',   icono: '🫧' },
+  { id: 'CON',  nombre: 'Connect',      corto: 'CON',  icono: '📡' },
+  { id: 'TV',   nombre: 'TV',           corto: 'TV',   icono: '📺' },
+  { id: 'COMP', nombre: 'Computación',  corto: 'COMP', icono: '💻' },
+];
+const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+const ESTADOS = { N: 'Normal', T: 'Sale temprano', L: 'Libre' };
+const TZ = 'America/Santiago';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const zona = id => ZONAS.find(z => z.id === id);
+const hoyStr = () => new Date().toLocaleDateString('en-CA', { timeZone: TZ });
+const sumarDias = (f, n) => { const d = new Date(f + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const lunesDe = f => sumarDias(f, -((new Date(f + 'T12:00:00Z').getUTCDay() + 6) % 7));
+const corta = f => new Date(f + 'T12:00:00Z').toLocaleDateString('es-CL', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+let semana = lunesDe(hoyStr());
+let datos = null;        // { turno, asignacion, turnoAnterior, actualizado }
+let codigoJefa = null;   // en memoria tras validar
+let editando = false;    // la jefa puede tocar celdas para cambiar zona
+
+// ══ Reparto de zonas ══
+// Reglas:
+//  · Cada día, si trabajan 4 o más, toda zona tiene al menos 1 persona.
+//  · Si salen 2 temprano el mismo día: una a TV y otra a Línea Blanca
+//    (si salen más de 2, todos los que salen temprano van a TV/Línea Blanca).
+//  · En la semana, cada persona pasa al menos 1 vez por cada zona.
+//  · El resto se reparte parejo y sin repetir zona en días seguidos.
+function puntaje(turno, asig) {
+  let p = 0;
+  const avisos = [];
+  for (let d = 0; d < 7; d++) {
+    const trabajan = PERSONAS.filter(x => turno[x][d] !== 'L');
+    const tempranos = trabajan.filter(x => turno[x][d] === 'T');
+    const cuenta = Object.fromEntries(ZONAS.map(z => [z.id, 0]));
+    trabajan.forEach(x => cuenta[asig[x][d]]++);
+    if (trabajan.length >= 4) ZONAS.forEach(z => { if (!cuenta[z.id]) { p += 1000; avisos.push(`${DIAS[d]}: ${z.nombre} queda sin nadie`); } });
+    else if (trabajan.length) {
+      const vacias = ZONAS.filter(z => !cuenta[z.id]).length;
+      p += 200 * Math.max(0, vacias - (4 - trabajan.length));
+    }
+    if (tempranos.length >= 2) {
+      const zt = tempranos.map(x => asig[x][d]);
+      if (!zt.includes('TV') || !zt.includes('LB')) { p += 1000; avisos.push(`${DIAS[d]}: los que salen temprano deben quedar en TV y Línea Blanca`); }
+      zt.forEach(z => { if (z !== 'TV' && z !== 'LB') p += 400; });
+    } else if (tempranos.length === 1 && !['TV', 'LB'].includes(asig[tempranos[0]][d])) p += 15;
+    // Reparto parejo de la gente dentro del día
+    const prom = trabajan.length / 4;
+    ZONAS.forEach(z => { p += 4 * (cuenta[z.id] - prom) ** 2; });
+  }
+  for (const x of PERSONAS) {
+    const dias = [0, 1, 2, 3, 4, 5, 6].filter(d => turno[x][d] !== 'L');
+    const veces = Object.fromEntries(ZONAS.map(z => [z.id, 0]));
+    dias.forEach(d => veces[asig[x][d]]++);
+    const faltan = ZONAS.filter(z => !veces[z.id]);
+    if (dias.length >= 4) faltan.forEach(z => { p += 300; avisos.push(`${x} no pasa por ${z.nombre} esta semana`); });
+    else p += 300 * Math.max(0, faltan.length - (4 - dias.length));
+    ZONAS.forEach(z => { if (veces[z.id] > 2) p += 10 * (veces[z.id] - 2); });
+    for (let i = 1; i < dias.length; i++) if (asig[x][dias[i]] === asig[x][dias[i - 1]] && dias[i] === dias[i - 1] + 1) p += 6;
+  }
+  return { p, avisos: [...new Set(avisos)] };
+}
+
+function repartir(turno) {
+  const ids = ZONAS.map(z => z.id);
+  const azar = a => a[Math.floor(Math.random() * a.length)];
+  let mejor = null, mejorP = Infinity;
+  for (let intento = 0; intento < 80; intento++) {
+    const asig = {};
+    for (const x of PERSONAS) asig[x] = turno[x].map(e => (e === 'L' ? null : azar(ids)));
+    let actual = puntaje(turno, asig).p;
+    for (let paso = 0; paso < 700; paso++) {
+      const x = azar(PERSONAS), d = Math.floor(Math.random() * 7);
+      if (turno[x][d] === 'L') continue;
+      const antes = asig[x][d];
+      // Mover a otra zona o intercambiar con otra persona del mismo día
+      if (Math.random() < .5) {
+        asig[x][d] = azar(ids.filter(z => z !== antes));
+        const n = puntaje(turno, asig).p;
+        if (n <= actual) actual = n; else asig[x][d] = antes;
+      } else {
+        const y = azar(PERSONAS.filter(o => o !== x && turno[o][d] !== 'L'));
+        if (!y) continue;
+        [asig[x][d], asig[y][d]] = [asig[y][d], asig[x][d]];
+        const n = puntaje(turno, asig).p;
+        if (n <= actual) actual = n; else [asig[x][d], asig[y][d]] = [asig[y][d], asig[x][d]];
+      }
+    }
+    if (actual < mejorP) { mejorP = actual; mejor = JSON.parse(JSON.stringify(asig)); }
+    if (mejorP < 60) break;
+  }
+  return mejor;
+}
+
+// ══ Carga y vista ══
+async function cargar() {
+  const fin = sumarDias(semana, 6);
+  const esEsta = semana === lunesDe(hoyStr());
+  $('semTxt').innerHTML = `${corta(semana)} – ${corta(fin)}<small>${esEsta ? 'Esta semana' : semana > lunesDe(hoyStr()) ? 'Próxima' : 'Anterior'}</small>`;
+  $('contenido').innerHTML = '<div class="px-vacio">Cargando…</div>';
+  try {
+    const r = await fetch(`/api/puestos?semana=${semana}`);
+    datos = await r.json();
+  } catch { $('contenido').innerHTML = '<div class="px-vacio">No se pudo cargar. Revisá la conexión.</div>'; return; }
+  render();
+}
+
+function render() {
+  if (!datos?.turno) {
+    $('contenido').innerHTML = `<div class="px-card"><div class="px-vacio">🗓️ La jefa todavía no carga el turno de esta semana.<br>Con el botón <b>✏️ Turno</b> se carga y los puestos se arman solos.</div></div>`;
+    return;
+  }
+  const { turno, asignacion } = datos;
+  const hoy = hoyStr();
+  const idxHoy = Math.round((Date.parse(hoy) - Date.parse(semana)) / 864e5);
+  let html = '';
+
+  // Hoy (o el lunes si se mira otra semana)
+  const d0 = idxHoy >= 0 && idxHoy < 7 ? idxHoy : 0;
+  html += `<div class="px-card"><h2>${idxHoy === d0 ? 'Hoy' : DIAS[d0] + ' ' + corta(sumarDias(semana, d0))} · zonas</h2><div class="px-hoy">` +
+    ZONAS.map(z => {
+      const gente = PERSONAS.filter(x => turno[x][d0] !== 'L' && asignacion[x][d0] === z.id)
+        .map(x => `${esc(x)}${turno[x][d0] === 'T' ? ' ⏰' : ''}`);
+      return `<div class="px-zona" style="--c:var(--z-${z.id})"><b>${z.icono} ${z.nombre}</b><span>${gente.length ? gente.join(', ') : '<span class="vacio">Sin nadie</span>'}</span></div>`;
+    }).join('') + '</div></div>';
+
+  // Grilla semanal
+  html += `<div class="px-card"><h2>Semana completa</h2><table class="px-grid"><thead><tr><th></th>` +
+    DIAS.map((n, d) => `<th class="${d === idxHoy ? 'hoy' : ''}">${n}<br>${Number(sumarDias(semana, d).slice(8))}</th>`).join('') + '</tr></thead><tbody>' +
+    PERSONAS.map(x => `<tr><td>${esc(x)}</td>` + DIAS.map((_, d) => {
+      if (turno[x][d] === 'L') return `<td><div class="px-cell libre">Libre</div></td>`;
+      const z = zona(asignacion[x][d]);
+      return `<td><div class="px-cell ${editando ? 'edit' : ''}" data-x="${esc(x)}" data-d="${d}" style="--c:var(--z-${z.id})">${z.corto}${turno[x][d] === 'T' ? '<span class="t">⏰</span>' : ''}</div></td>`;
+    }).join('') + '</tr>').join('') + '</tbody></table>' +
+    `<div class="px-leyenda">${ZONAS.map(z => `<span style="--c:var(--z-${z.id})"><i></i>${z.corto} = ${z.nombre}</span>`).join('')}<span>⏰ sale temprano</span></div>` +
+    (editando ? '<p class="px-hint" style="margin:10px 0 0">✏️ Tocá una celda para cambiar la zona.</p>' : '') + '</div>';
+
+  // Cobertura
+  const { avisos } = puntaje(turno, asignacion);
+  html += `<div class="px-card"><h2>Veces en cada zona</h2><table class="px-cob"><thead><tr><th></th>${ZONAS.map(z => `<th>${z.corto}</th>`).join('')}</tr></thead><tbody>` +
+    PERSONAS.map(x => `<tr><td>${esc(x)}</td>` + ZONAS.map(z => {
+      const n = [0, 1, 2, 3, 4, 5, 6].filter(d => turno[x][d] !== 'L' && asignacion[x][d] === z.id).length;
+      return `<td class="${n ? '' : 'falta'}">${n || '✗'}</td>`;
+    }).join('') + '</tr>').join('') + '</tbody></table>' +
+    (avisos.length ? `<div class="px-avisos">${avisos.map(a => `<span>⚠️ ${esc(a)}</span>`).join('')}</div>` : '<div class="px-avisos" style="color:var(--verde)">✓ Todos pasan por todas las zonas.</div>') + '</div>';
+
+  if (codigoJefa) {
+    html += `<div class="px-acciones">
+      <button class="px-btn" id="btnTurno">🗓️ Cambiar turno</button>
+      <button class="px-btn" id="btnOtra">🔀 Otra combinación</button>
+      <button class="px-btn ${editando ? 'primary' : ''}" id="btnEditar">${editando ? '💾 Guardar cambios' : '✏️ Ajustar a mano'}</button>
+    </div>`;
+  }
+  if (datos.actualizado) html += `<p class="px-hint" style="text-align:center">Actualizado ${new Date(datos.actualizado).toLocaleString('es-CL', { timeZone: TZ, dateStyle: 'short', timeStyle: 'short' })}</p>`;
+  $('contenido').innerHTML = html;
+
+  if (codigoJefa) {
+    $('btnTurno').onclick = () => abrirTurno();
+    $('btnOtra').onclick = async () => { datos.asignacion = repartir(datos.turno); await guardar(); };
+    $('btnEditar').onclick = async () => { if (editando) { editando = false; await guardar(); } else { editando = true; render(); } };
+  }
+  if (editando) document.querySelectorAll('.px-cell.edit').forEach(c => c.addEventListener('click', () => {
+    const x = c.dataset.x, d = Number(c.dataset.d);
+    const i = ZONAS.findIndex(z => z.id === datos.asignacion[x][d]);
+    datos.asignacion[x][d] = ZONAS[(i + 1) % ZONAS.length].id;
+    render();
+  }));
+}
+
+async function guardar() {
+  try {
+    const r = await fetch('/api/puestos', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ semana, codigo: codigoJefa, turno: datos.turno, asignacion: datos.asignacion }) });
+    const d = await r.json();
+    if (!r.ok) { if (r.status === 401) codigoJefa = null; alert(d.error || 'No se pudo guardar'); return false; }
+    datos.actualizado = new Date().toISOString();
+    render();
+    return true;
+  } catch { alert('Error de red'); return false; }
+}
+
+// ══ Modal ══
+const abrir = html => { $('sheet').innerHTML = html; $('overlay').classList.add('open'); };
+const cerrar = () => $('overlay').classList.remove('open');
+$('overlay').addEventListener('click', e => { if (e.target.id === 'overlay') cerrar(); });
+const msg = (t, tipo) => { const m = $('msg'); if (m) { m.textContent = t; m.className = `px-msg ${tipo || ''}`; } };
+const cabecera = t => `<div class="px-sheet-head"><h3>${t}</h3><button class="px-x" onclick="cerrar()">✕</button></div>`;
+
+function abrirLogin() {
+  if (codigoJefa) return abrirTurno();
+  abrir(`${cabecera('🔐 Acceso jefa')}
+    <p class="px-hint">Ingresá el código para cargar el turno de la semana.</p>
+    <input class="px-input" id="codigo" type="password" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="••••••">
+    <button class="px-submit" id="btnEntrar">Entrar</button>
+    <div class="px-msg" id="msg"></div>`);
+  const entrar = async () => {
+    const codigo = $('codigo').value.trim();
+    if (!codigo) return msg('Ingresá el código', 'err');
+    $('btnEntrar').disabled = true;
+    try {
+      const r = await fetch('/api/puestos/validar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ codigo }) });
+      const d = await r.json();
+      if (!r.ok) { $('codigo').value = ''; return msg(d.error || 'Código incorrecto', 'err'); }
+      codigoJefa = codigo;
+      render();
+      abrirTurno();
+    } catch { msg('Error de red', 'err'); }
+    finally { if ($('btnEntrar')) $('btnEntrar').disabled = false; }
+  };
+  $('btnEntrar').onclick = entrar;
+  $('codigo').addEventListener('keydown', e => { if (e.key === 'Enter') entrar(); });
+  setTimeout(() => $('codigo')?.focus(), 150);
+}
+
+// Turno: por persona y día, Normal / Sale temprano / Libre.
+function abrirTurno() {
+  const base = datos?.turno || datos?.turnoAnterior || {};
+  const turno = Object.fromEntries(PERSONAS.map(x => [x, (base[x] && base[x].length === 7) ? [...base[x]] : Array(7).fill('N')]));
+  const SIG = { N: 'T', T: 'L', L: 'N' };
+  const ETQ = { N: '✓', T: '⏰', L: 'Libre' };
+  const pintar = () => {
+    $('tablaTurno').innerHTML = `<thead><tr><th></th>${DIAS.map((n, d) => `<th>${n}<br>${Number(sumarDias(semana, d).slice(8))}</th>`).join('')}</tr></thead><tbody>` +
+      PERSONAS.map(x => `<tr><td>${esc(x)}</td>${DIAS.map((_, d) => `<td><button type="button" class="px-tg ${turno[x][d]}" data-x="${esc(x)}" data-d="${d}">${ETQ[turno[x][d]]}</button></td>`).join('')}</tr>`).join('') + '</tbody>';
+    $('tablaTurno').querySelectorAll('.px-tg').forEach(b => b.onclick = () => { const x = b.dataset.x, d = Number(b.dataset.d); turno[x][d] = SIG[turno[x][d]]; pintar(); });
+  };
+  abrir(`${cabecera(`🗓️ Turno ${corta(semana)} – ${corta(sumarDias(semana, 6))}`)}
+    <p class="px-hint">Tocá cada casilla para cambiarla: <b style="color:var(--verde)">✓ trabaja</b> → <b style="color:var(--amarillo)">⏰ sale temprano</b> → <b>Libre</b>.${!datos?.turno && datos?.turnoAnterior ? ' Viene copiado de la semana anterior.' : ''}</p>
+    <table class="px-grid" id="tablaTurno"></table>
+    <button class="px-submit" id="btnArmar">Guardar y armar puestos</button>
+    <div class="px-msg" id="msg"></div>`);
+  pintar();
+  $('btnArmar').onclick = async () => {
+    $('btnArmar').disabled = true;
+    msg('Armando puestos…');
+    await new Promise(r => setTimeout(r, 30));
+    datos = { ...(datos || {}), turno, asignacion: repartir(turno) };
+    editando = false;
+    if (await guardar()) cerrar();
+    else if ($('btnArmar')) $('btnArmar').disabled = false;
+  };
+}
+
+$('fab').onclick = abrirLogin;
+$('semAnt').onclick = () => { semana = sumarDias(semana, -7); editando = false; cargar(); };
+$('semSig').onclick = () => { semana = sumarDias(semana, 7); editando = false; cargar(); };
+cargar();
+</script>
+</body>
+</html>

@@ -84,7 +84,7 @@
     [/audifono|earbuds|buds|in ear|over ear|headphone|headset/, 'J11110207'],
     [/parlante|speaker|boombox/, 'J11110203'],
     [/disco (duro|externo)|\bssd\b|pendrive|mouse|teclado|webcam/, 'J11110405'],
-    [/cafetera|sandwichera|panini|hervidor|tetera electrica|licuadora|batidora|freidora|air ?fryer|tostador|arrocera|olla|procesador(a)? de alimentos|minipimer|juguera|extractor de jugo|parrilla electrica|waflera|horno electrico|plancha(?! (de )?pelo)/, 'J11110901'],
+    [/cafetera|sandwichera|panini|helad|creami|hervidor|tetera electrica|licuadora|batidora|freidora|air ?fryer|tostador|arrocera|olla|procesador(a)? de alimentos|minipimer|juguera|extractor de jugo|parrilla electrica|waflera|horno electrico|plancha(?! (de )?pelo)/, 'J11110901'],
     [/secador|alisador|ondulador|plancha (de )?pelo|rizador|depilad|afeitad|cortapelo|corta pelo|recortador|trimmer|multigroom|cepillo (secador|alisador|modelador)/, 'J11110902'],
   ];
 

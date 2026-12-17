@@ -286,7 +286,8 @@ function sugerirTipos(monto, cantidad = 1) {
   return lista.slice(0, 3).map(a => ({ ...a, prob: a.score / total }));
 }
 // Sugerencia "segura" para mostrar en registros sin categoría
-const probableDe = r => (!r.ajuste && r.monto && !tipoDe(r) ? sugerirTipos(r.monto, r.cantidad)[0] || null : null);
+// (los acumulados sin detalle no se adivinan: quedan sin categoría)
+const probableDe = r => (!r.ajuste && r.monto && !tipoDe(r) && !/^acumulado/i.test(r.nota || '') ? sugerirTipos(r.monto, r.cantidad)[0] || null : null);
 
 const colorDe = id => COLORES[Math.max(0, vendedores.findIndex(v => v.id === id)) % COLORES.length];
 const nombreDe = id => vendedores.find(v => v.id === id)?.nombre || '?';

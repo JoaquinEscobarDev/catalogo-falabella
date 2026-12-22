@@ -42,6 +42,7 @@
       display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1;
       background: color-mix(in srgb, var(--c, transparent) 24%, var(--surface-2)); color: var(--c, var(--texto-suave)); }
     .px-cell .dos { font-size: .56rem; line-height: 1.15; }
+    .px-cell .fijo { position: absolute; top: -5px; left: -4px; font-size: .6rem; }
     .px-cell.libre { background: transparent; border: 1px dashed var(--borde); color: var(--texto-suave); font-weight: 600; }
     .px-cell.edit { cursor: pointer; outline: 1px solid color-mix(in srgb, var(--px) 40%, transparent); }
     .px-cell .t { font-size: .6rem; margin-top: 1px; }
@@ -116,6 +117,13 @@ const ZONAS = [
   { id: 'COMP', nombre: 'Computación',  corto: 'COMP', icono: '💻' },
 ];
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+// Puestos fijos: desde la semana indicada la persona solo trabaja esos días
+// (0 = lunes … 6 = domingo) y siempre en esa zona.
+const FIJOS = [
+  { persona: 'Jairo', desde: '2026-12-28', dias: { 5: 'CON', 6: 'LB' } },
+];
+const fijoDe = (x, sem = semana) => FIJOS.filter(f => f.persona === x && sem >= f.desde).sort((a, b) => b.desde.localeCompare(a.desde))[0] || null;
+const zonaFija = (x, d) => fijoDe(x)?.dias[d] || null;
 const ESTADOS = { N: 'Normal', T: 'Sale temprano', L: 'Libre' };
 const TZ = 'America/Santiago';
 
@@ -177,6 +185,10 @@ function puntaje(turno, asig) {
     const prom = Object.values(cuenta).reduce((a, b) => a + b, 0) / 4;
     ZONAS.forEach(z => { p += 4 * (cuenta[z.id] - prom) ** 2; });
   }
+  for (const x of PERSONAS) for (let d = 0; d < 7; d++) {
+    const zf = zonaFija(x, d);
+    if (zf && turno[x][d] !== 'L' && asig[x][d] !== zf) { p += 5000; avisos.push(`${DIAS[d]}: ${x} tiene puesto fijo en ${zona(zf).nombre}`); }
+  }
   for (const x of PERSONAS) {
     const dias = [0, 1, 2, 3, 4, 5, 6].filter(d => turno[x][d] !== 'L');
     const veces = Object.fromEntries(ZONAS.map(z => [z.id, 0]));
@@ -197,11 +209,11 @@ function repartir(turno) {
   let mejor = null, mejorP = Infinity;
   for (let intento = 0; intento < 80; intento++) {
     const asig = {};
-    for (const x of PERSONAS) asig[x] = turno[x].map(e => (e === 'L' ? null : azar(ids)));
+    for (const x of PERSONAS) asig[x] = turno[x].map((e, d) => (e === 'L' ? null : zonaFija(x, d) || azar(ids)));
     let actual = puntaje(turno, asig).p;
     for (let paso = 0; paso < 700; paso++) {
       const x = azar(PERSONAS), d = Math.floor(Math.random() * 7);
-      if (turno[x][d] === 'L') continue;
+      if (turno[x][d] === 'L' || zonaFija(x, d)) continue;
       const antes = asig[x][d];
       // Mover a otra zona o intercambiar con otra persona del mismo día
       if (Math.random() < .5) {
@@ -209,7 +221,7 @@ function repartir(turno) {
         const n = puntaje(turno, asig).p;
         if (n <= actual) actual = n; else asig[x][d] = antes;
       } else {
-        const y = azar(PERSONAS.filter(o => o !== x && turno[o][d] !== 'L'));
+        const y = azar(PERSONAS.filter(o => o !== x && turno[o][d] !== 'L' && !zonaFija(o, d)));
         if (!y) continue;
         [asig[x][d], asig[y][d]] = [asig[y][d], asig[x][d]];
         const n = puntaje(turno, asig).p;
@@ -260,9 +272,9 @@ function render() {
     PERSONAS.map(x => `<tr><td>${esc(x)}</td>` + DIAS.map((_, d) => {
       if (turno[x][d] === 'L') return `<td><div class="px-cell libre">Libre</div></td>`;
       const z = zona(asignacion[x][d]);
-      return `<td><div class="px-cell ${editando ? 'edit' : ''}" data-x="${esc(x)}" data-d="${d}" style="--c:var(--z-${z.id})">${etiqueta(turno, asignacion, x, d)}${turno[x][d] === 'T' ? '<span class="t">⏰</span>' : ''}</div></td>`;
+      return `<td><div class="px-cell ${editando ? 'edit' : ''}" data-x="${esc(x)}" data-d="${d}" style="--c:var(--z-${z.id})">${etiqueta(turno, asignacion, x, d)}${zonaFija(x, d) ? '<span class="fijo">📌</span>' : ''}${turno[x][d] === 'T' ? '<span class="t">⏰</span>' : ''}</div></td>`;
     }).join('') + '</tr>').join('') + '</tbody></table>' +
-    `<div class="px-leyenda">${ZONAS.map(z => `<span style="--c:var(--z-${z.id})"><i></i>${z.corto} = ${z.nombre}</span>`).join('')}<span>⏰ sale temprano</span><span>CON+COMP = con 3 personas, Connect cubre también Compu</span></div>` +
+    `<div class="px-leyenda">${ZONAS.map(z => `<span style="--c:var(--z-${z.id})"><i></i>${z.corto} = ${z.nombre}</span>`).join('')}<span>⏰ sale temprano</span><span>📌 puesto fijo</span><span>CON+COMP = con 3 personas, Connect cubre también Compu</span></div>` +
     (editando ? '<p class="px-hint" style="margin:10px 0 0">✏️ Tocá una celda para cambiar la zona.</p>' : '') + '</div>';
 
   // Cobertura
@@ -346,6 +358,8 @@ function abrirLogin() {
 function abrirTurno() {
   const base = datos?.turno || datos?.turnoAnterior || {};
   const turno = Object.fromEntries(PERSONAS.map(x => [x, (base[x] && base[x].length === 7) ? [...base[x]] : Array(7).fill('N')]));
+  // Quien tiene puesto fijo: libre los otros días y trabajando los suyos (la jefa igual puede cambiarlo).
+  if (!datos?.turno) for (const x of PERSONAS) { const f = fijoDe(x); if (f) for (let d = 0; d < 7; d++) turno[x][d] = f.dias[d] ? (turno[x][d] === 'L' ? 'N' : turno[x][d]) : 'L'; }
   const SIG = { N: 'T', T: 'L', L: 'N' };
   const ETQ = { N: '✓', T: '⏰', L: 'Libre' };
   const pintar = () => {

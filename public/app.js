@@ -31,6 +31,7 @@ const SUBCATEGORIAS = {
   ],
   'Computación': [
     { nombre: 'Tablets',      icono: '📱', patron: /\btablet|\bipad\b|galaxy tab|\bmatepad|\bredmi pad|\bxiaomi pad/i },
+    { nombre: 'Tintas',       icono: '🖋️', patron: /\btinta|botella|cartucho|t[oó]ner/i },
     { nombre: 'Impresoras',   icono: '🖨️', patron: /impresora|multifuncional|printer|ecotank|ink tank|smart tank/i },
     { nombre: 'Computadores', icono: '💻' },
   ],
@@ -507,7 +508,8 @@ function badgeStock(sku) {
   if (info === undefined || info === null) return '<span class="stock-badge stock-loading">Stock…</span>';
   const n = info.stock;
   if (n === null || n === undefined) return '<span class="stock-badge stock-unknown">Sin info</span>';
-  if (n <= 2) return `<span class="stock-badge stock-low">Revisar</span>`;
+  if (n <= 0) return '<span class="stock-badge stock-low">Sin stock</span>';
+  if (n <= 2) return `<span class="stock-badge stock-low">Stock: ${n}</span>`;
   return `<span class="stock-badge stock-ok">Stock: ${n}</span>`;
 }
 

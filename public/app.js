@@ -39,6 +39,8 @@ const SUBCATEGORIAS = {
   // (se cargan al comparar con la lista de tienda); sin una guardada va a "Otros".
   'Electro y Línea Blanca': { dinamica: true, porDefecto: 'Otros' },
   'Cuidado Personal':       { dinamica: true, porDefecto: 'Otros' },
+  // Devoluciones: la subcategoría es la categoría de origen (Relojes, TV...).
+  'DV':                     { dinamica: true, porDefecto: 'Otros' },
 };
 let subcatActiva = '';
 
@@ -93,6 +95,7 @@ const CATEGORIAS = [
   { nombre: 'Cuidado Personal',   icono: '✨' },
   { nombre: 'Clima',              icono: '❄️' },
   { nombre: 'Accesorios',         icono: '🔌' },
+  { nombre: 'DV',                 icono: '↩️' },
 ];
 
 // ── Estado ──

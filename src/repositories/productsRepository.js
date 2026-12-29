@@ -185,7 +185,7 @@ async function search(q) {
     LEFT JOIN stock_cache s ON s.sku = p.sku
     LEFT JOIN connect_ofertas o ON o.id_falabella = p.sku AND o.detectado_en > NOW() - INTERVAL '3 days'
     WHERE p.sku ILIKE $1 OR p.alias ILIKE $1
-       OR p.nombre ILIKE $1 OR p.marca ILIKE $1
+       OR p.nombre ILIKE $1 OR p.marca ILIKE $1 OR p.upc ILIKE $1
     ORDER BY p.nombre
     LIMIT 60
   `, [term]);

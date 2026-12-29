@@ -91,6 +91,10 @@ async function guardarPrecios(sku, producto) {
   const cambio = teniaPrecio
     ? (previo.precio_normal !== producto.precio || previo.precio_oferta !== producto.precioOferta || previo.precio_cmr !== producto.precioCMR)
     : false;
+  // La ficha existe pero sin ningún precio (DV_ o sin venta online): no se
+  // pisan los datos que ya había (p. ej. cargados desde la hoja de tienda).
+  const sinPrecio = producto.precio == null && producto.precioOferta == null && producto.precioCMR == null;
+  if (sinPrecio && teniaPrecio) return { cambio: false, previo, omitido: true };
   if (cambio) await priceHistoryRepository.recordChanges(sku, previo, producto);
   await productsRepository.setPriceData(sku, producto);
   return { cambio, previo };

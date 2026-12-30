@@ -426,7 +426,7 @@ document.getElementById('filtrosVer').addEventListener('click', () => cerrarHoja
 document.getElementById('filtrosLimpiar').addEventListener('click', limpiarFiltros);
 filtrosOverlay.addEventListener('click', e => { if (e.target === filtrosOverlay) cerrarHoja(filtrosOverlay); });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { cerrarHoja(filtrosOverlay); cerrarHoja(document.getElementById('estadoOverlay')); }
+  if (e.key === 'Escape') { cerrarHoja(filtrosOverlay); cerrarHoja(actOverlay); }
 });
 
 function limpiarFiltros() {
@@ -694,58 +694,8 @@ async function recargarCategoria(nombre) {
   renderTodo();
 }
 
-// El refresco lo hace el propio servidor en segundo plano (ya no depende de
-// una PC prendida). El botón deja la solicitud y va mostrando el avance hasta
-// que termina, y recién ahí recarga los precios.
-btnRefreshAll.addEventListener('click', async () => {
-  if (!categoriaActiva || btnRefreshAll.disabled) return;
-  btnRefreshAll.disabled = true;
-  btnRefreshAll.textContent = '↻ Solicitando…';
-  const restaurar = ms => setTimeout(() => { btnRefreshAll.textContent = '↻ Actualizar precios'; btnRefreshAll.disabled = false; }, ms);
-
-  let solicitudId;
-  try {
-    const r = await fetch('/api/solicitar-refresh', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ categoria: baseDe(categoriaActiva).categoria, tipo: categoriaActiva }),
-    });
-    const data = await r.json();
-    if (!r.ok) throw new Error(data.error || 'Error al solicitar');
-    solicitudId = data.id;
-  } catch (e) {
-    btnRefreshAll.textContent = '❌ ' + e.message;
-    restaurar(3000);
-    return;
-  }
-
-  btnRefreshAll.textContent = '↻ Actualizando…';
-  const categoriaAlSolicitar = categoriaActiva;
-
-  // Hasta 30 min: una categoría grande con el browser de respaldo puede tardar.
-  for (let intento = 0; intento < 450; intento++) {
-    await new Promise(res => setTimeout(res, 4000));
-    let estado = null;
-    try {
-      const r = await fetch(`/api/solicitar-refresh/${solicitudId}`);
-      estado = await r.json();
-    } catch { continue; /* probar de nuevo en el próximo intento */ }
-
-    if (estado.procesado) {
-      if (categoriaActiva === categoriaAlSolicitar) await recargarCategoria(categoriaAlSolicitar);
-      const total = (estado.ok || 0) + (estado.fail || 0);
-      if (total && !estado.ok) btnRefreshAll.textContent = '⚠️ Falabella no respondió';
-      else if (estado.fail)    btnRefreshAll.textContent = `✓ Actualizados ${estado.ok} de ${total}`;
-      else                     btnRefreshAll.textContent = '✓ Precios actualizados';
-      restaurar(4000);
-      return;
-    }
-    if (estado.avance)          btnRefreshAll.textContent = `↻ Actualizando ${estado.avance.hechos}/${estado.avance.total}…`;
-    else if (estado.esperandoA) btnRefreshAll.textContent = '↻ En cola…';
-  }
-  btnRefreshAll.textContent = '⏱ Tardó más de lo esperado';
-  restaurar(4000);
-});
+// Abre la ventana de actualización para el tipo abierto (ver ACTUALIZAR PRECIOS).
+btnRefreshAll.addEventListener('click', () => { if (categoriaActiva) abrirActualizar(categoriaActiva); });
 
 async function cargarStock(sku) {
   if (stockCache[sku] !== undefined) return;
@@ -1638,90 +1588,211 @@ document.addEventListener('keydown', e => {
 
 
 // ══════════════════════════════════════════
-// ESTADO DEL REFRESH AUTOMÁTICO (botón ↻ del encabezado)
+// ACTUALIZAR PRECIOS (↻ del encabezado y "Actualizar" de cada tipo)
 // ══════════════════════════════════════════
+// Una sola ventana con tres pasos: preguntar, mostrar el avance y el resultado.
+// El trabajo corre en segundo plano: cerrarla no lo detiene.
 
-const estadoRefreshEl = document.getElementById('estadoRefresh');
-const estadoOverlay = document.getElementById('estadoOverlay');
-document.getElementById('btnEstado').addEventListener('click', () => { estadoOverlay.classList.add('open'); cargarEstadoRefresh(); });
-document.getElementById('estadoCerrar').addEventListener('click', () => cerrarHoja(estadoOverlay));
-estadoOverlay.addEventListener('click', e => { if (e.target === estadoOverlay) cerrarHoja(estadoOverlay); });
+const actOverlay = document.getElementById('actOverlay');
+const actCuerpo  = document.getElementById('actCuerpo');
+const btnEstado  = document.getElementById('btnEstado');
+const numero     = n => Number(n || 0).toLocaleString('es-CL');
+const minutosTxt = min => (min < 1 ? 'menos de 1 minuto' : `unos ${Math.round(min)} minuto${Math.round(min) === 1 ? '' : 's'}`);
+
 let estadoRefreshTimer = null;
+let ultimoEstado  = null;  // última respuesta de /api/estado
+let seguimiento   = null;  // corrida que se está mirando: { alcance, solicitudId, previoId, vista }
+let actPaso       = null;  // 'preguntar' | 'avance' | 'listo'
 
+const leerEstado = async () => {
+  const r = await fetch('/api/estado');
+  if (!r.ok) throw new Error('No se pudo consultar el estado');
+  ultimoEstado = await r.json();
+  return ultimoEstado;
+};
+
+// Encabezado: ↻ gira si hay una corrida y muestra un punto si la última falló.
 async function cargarEstadoRefresh() {
-  if (!estadoRefreshEl) return;
   clearTimeout(estadoRefreshTimer);
-  let e;
+  let corriendo = false;
   try {
-    const r = await fetch('/api/estado');
-    if (!r.ok) throw new Error();
-    e = await r.json();
-  } catch {
-    estadoRefreshTimer = setTimeout(cargarEstadoRefresh, 60000);
-    return;
-  }
-  renderEstadoRefresh(e);
-  // Mientras hay algo corriendo se consulta seguido para mostrar el avance.
-  const corriendo = e.enCurso || e.totalEnCola;
-  estadoRefreshTimer = setTimeout(cargarEstadoRefresh, corriendo ? 5000 : 60000);
+    const e = await leerEstado();
+    corriendo = !!(e.enCurso || e.totalEnCola);
+    btnEstado.classList.toggle('girando', corriendo);
+    document.getElementById('estadoPunto').hidden = corriendo || !e.ultimoCompleto || ['ok', 'en_curso'].includes(e.ultimoCompleto.estado);
+  } catch { /* se reintenta */ }
+  estadoRefreshTimer = setTimeout(cargarEstadoRefresh, corriendo ? 10000 : 60000);
 }
 
-function renderEstadoRefresh(e) {
-  const hora = h => `${String(h).padStart(2, '0')}:00`;
-  let clase = '', texto = '', boton = '';
+btnEstado.addEventListener('click', () => abrirActualizar(null));
+document.getElementById('actCerrar').addEventListener('click', () => cerrarHoja(actOverlay));
+actOverlay.addEventListener('click', e => { if (e.target === actOverlay) cerrarHoja(actOverlay); });
 
-  if (e.enCurso || e.totalEnCola) {
-    const c = e.enCurso;
-    clase = 'estado-corriendo';
-    texto = c
-      ? `⏳ Actualizando ${c.tipo === 'categoria' ? esc(c.detalle) : 'todos los productos'}: ${c.hechos} de ${c.total}…`
-      : '⏳ Actualización completa en cola…';
-  } else {
-    const u = e.ultimoCompleto;
-    if (!u) {
-      texto = e.auto
-        ? '🤖 Actualización automática activa. Todavía no corre la primera.'
-        : 'ℹ️ La actualización automática está desactivada en el servidor.';
-    } else {
-      const cuando = formatRelativo(new Date(u.terminadoEn || u.iniciadoEn));
-      if (u.estado === 'bloqueado') {
-        clase = 'estado-alerta';
-        const quien = u.origen === 'remoto' ? 'al teléfono' : 'al servidor';
-        texto = `⚠️ ${cuando} Falabella bloqueó ${quien}${u.ok ? ` (alcanzó a leer ${u.ok} de ${u.total})` : ''}. Los precios mostrados son los últimos guardados.`
-          + (e.proxy || e.remoto?.activo || u.origen === 'remoto' ? '' : ' Hace falta un proxy (PROXY_URL) o dejar corriendo el worker del teléfono.');
-      } else if (u.estado === 'interrumpido' || u.estado === 'error') {
-        clase = 'estado-alerta';
-        texto = `⚠️ La última actualización (${cuando}) quedó a medias: ${u.ok} de ${u.total} productos.`;
-      } else {
-        clase = 'estado-ok';
-        texto = `✅ Precios y stock actualizados ${cuando}: ${u.ok} de ${u.total} productos`
-          + (u.cambios ? ` · ${u.cambios} con cambio de precio` : '') + '.';
-      }
-    }
-    if (e.proximo) texto += ` Próxima automática: ${e.proximo.dia} ${hora(e.proximo.hora)}.`;
-    // Quién está a cargo de leer Falabella.
-    if (e.remoto?.activo) texto += ' 📱 Teléfono conectado.';
-    else if (e.remoto?.ultimoLatido) texto += ` 📵 Teléfono desconectado (${formatRelativo(new Date(e.remoto.ultimoLatido))}).`;
-    if (e.auto) boton = '<button class="btn-secondary estado-btn" id="btnRefreshTotal">↻ Actualizar todo ahora</button>';
+// alcance: null = todos los productos; si no, el nombre del tipo.
+async function abrirActualizar(alcance) {
+  actOverlay.classList.add('open');
+  if (seguimiento) return; // ya hay una en curso: la ventana la sigue mostrando
+  actPaso = null;
+  actCuerpo.innerHTML = '<p class="act-texto">Consultando…</p>';
+  try { await leerEstado(); } catch (e) { return pintarError(e.message); }
+  if (ultimoEstado.enCurso || ultimoEstado.totalEnCola) {
+    // La empezó otra persona o la programada: se muestra esa.
+    seguimiento = { alcance: ultimoEstado.enCurso?.detalle || null, vista: !!ultimoEstado.enCurso };
+    seguir();
+    return;
   }
+  pintarPregunta(alcance);
+}
 
-  estadoRefreshEl.className = `estado-refresh ${clase}`;
-  estadoRefreshEl.innerHTML = `<span>${texto}</span>${boton}`;
-  estadoRefreshEl.style.display = 'flex';
-  // En el encabezado solo se avisa si está corriendo o si hubo un problema.
-  document.getElementById('btnEstado').classList.toggle('girando', clase === 'estado-corriendo');
-  document.getElementById('estadoPunto').hidden = clase !== 'estado-alerta';
+function pintarPregunta(alcance) {
+  actPaso = 'preguntar';
+  const total = alcance ? skusDe(alcance).length : skusGuardados.length;
+  const u = ultimoEstado?.ultimoCompleto;
+  let estimado = '';
+  if (u?.terminadoEn && u.ok) {
+    const porSku = (new Date(u.terminadoEn) - new Date(u.iniciadoEn)) / 60000 / u.total;
+    estimado = `Demora ${minutosTxt(porSku * total)}. `;
+  }
+  const avisos = [];
+  if (ultimoEstado?.remoto && !ultimoEstado.remoto.activo && ultimoEstado.remoto.ultimoLatido) avisos.push('El teléfono que lee los precios está desconectado: la actualización puede fallar.');
+  if (!alcance && u && !['ok', 'en_curso'].includes(u.estado)) avisos.push(`La última quedó a medias: ${numero(u.ok)} de ${numero(u.total)} SKU.`);
+  const ultima = !alcance && u?.terminadoEn ? `<p class="act-nota">Última completa: ${formatRelativo(new Date(u.terminadoEn))}, ${numero(u.ok)} de ${numero(u.total)} SKU.</p>` : '';
+  actCuerpo.innerHTML = `
+    <h2 class="act-titulo" id="actTitulo">¿Seguro que quieres actualizar?</h2>
+    <div class="act-cifra"><strong>${numero(total)}</strong><span>SKU · ${esc(alcance || 'Todos los productos')}</span></div>
+    <p class="act-texto">Se van a leer de nuevo los precios y el stock. ${estimado}Puedes seguir usando la página mientras tanto.</p>
+    ${avisos.map(a => `<p class="act-aviso">${esc(a)}</p>`).join('')}
+    ${ultima}
+    <div class="act-botones">
+      <button type="button" class="btn-secondary" id="actNo">Cancelar</button>
+      <button type="button" class="btn-primary" id="actSi"${total ? '' : ' disabled'}>Sí, actualizar</button>
+    </div>`;
+  document.getElementById('actNo').addEventListener('click', () => cerrarHoja(actOverlay));
+  document.getElementById('actSi').addEventListener('click', e => { e.target.disabled = true; iniciarActualizacion(alcance, total); });
+}
 
-  const btn = document.getElementById('btnRefreshTotal');
-  if (btn) btn.addEventListener('click', async () => {
-    if (!confirm('¿Actualizar ahora los precios y el stock de todos los productos? Puede tardar varios minutos.')) return;
-    btn.disabled = true;
-    try {
-      const r = await fetch('/api/refresh-total', { method: 'POST' });
-      if (!r.ok) alert((await r.json()).error || 'No se pudo iniciar');
-    } catch { alert('Error de red'); }
-    cargarEstadoRefresh();
-  });
+async function iniciarActualizacion(alcance, total) {
+  try {
+    let r;
+    if (alcance) {
+      r = await fetch('/api/solicitar-refresh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ categoria: baseDe(alcance).categoria, tipo: alcance }),
+      });
+    } else {
+      r = await fetch('/api/refresh-total', { method: 'POST' });
+    }
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || 'No se pudo iniciar');
+    seguimiento = { alcance, total, solicitudId: data.id || null, previoId: ultimoEstado?.ultimoCompleto?.id ?? null, vista: false };
+  } catch (e) {
+    return pintarError(e.message);
+  }
+  pintarAvance({ enCola: true, total });
+  seguir();
+}
+
+// Consulta el avance hasta que termina, con la ventana abierta o cerrada.
+async function seguir() {
+  const s = seguimiento;
+  btnRefreshAll.disabled = false;
+  btnEstado.classList.add('girando');
+  while (seguimiento === s) {
+    let fin = null;
+    try { fin = s.solicitudId ? await consultarSolicitud(s) : await consultarCorrida(s); } catch { /* sin red: se reintenta */ }
+    if (fin) { terminar(s, fin); return; }
+    await new Promise(res => setTimeout(res, 2500));
+  }
+}
+
+// "Actualizar" de un tipo.
+async function consultarSolicitud(s) {
+  const r = await fetch(`/api/solicitar-refresh/${s.solicitudId}`);
+  if (!r.ok) throw new Error();
+  const e = await r.json();
+  if (e.procesado) {
+    const ultimo = (await leerEstado().catch(() => null))?.ultimo;
+    return { ok: e.ok || 0, fail: e.fail || 0, cambios: ultimo?.detalle === s.alcance ? ultimo.cambios : 0 };
+  }
+  if (e.avance) pintarAvance(e.avance);
+  else pintarAvance({ enCola: true, total: s.total, esperando: e.esperandoA });
+  return null;
+}
+
+// Actualización completa, o una que empezó otra persona.
+async function consultarCorrida(s) {
+  const e = await leerEstado();
+  if (e.enCurso) { s.vista = true; pintarAvance(e.enCurso); return null; }
+  if (e.totalEnCola) { pintarAvance({ enCola: true, total: s.total }); return null; }
+  if (s.vista) return e.ultimo || { ok: 0, fail: 0 };
+  if (s.previoId === undefined) return e.ultimo || { ok: 0, fail: 0 }; // ajena: terminó antes de poder verla
+  if (e.ultimoCompleto && e.ultimoCompleto.id !== s.previoId) return e.ultimoCompleto;
+  return null;
+}
+
+function pintarAvance({ enCola, hechos = 0, total = 0, ok = 0, fail = 0, cambios, iniciadoEn, esperando }) {
+  const pct = total && !enCola ? Math.min(100, Math.floor(hechos / total * 100)) : 0;
+  btnRefreshAll.textContent = enCola ? '↻ En cola…' : `↻ ${numero(hechos)} de ${numero(total)}`;
+  if (actPaso !== 'avance') {
+    actPaso = 'avance';
+    actCuerpo.innerHTML = `
+      <h2 class="act-titulo" id="actTitulo">Actualizando precios</h2>
+      <p class="act-nota">${esc(seguimiento?.alcance || 'Todos los productos')}</p>
+      <div class="act-cifra"><strong id="actVan">0</strong><span id="actDe"></span></div>
+      <div class="act-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div id="actRelleno"></div></div>
+      <p class="act-texto" id="actDetalle" aria-live="polite"></p>
+      <p class="act-nota">Puedes cerrar esta ventana: la actualización sigue sola.</p>
+      <div class="act-botones"><button type="button" class="btn-secondary" id="actOcultar">Seguir en segundo plano</button></div>`;
+    document.getElementById('actOcultar').addEventListener('click', () => cerrarHoja(actOverlay));
+  }
+  document.getElementById('actVan').textContent = numero(hechos);
+  document.getElementById('actDe').textContent = `de ${numero(total)} SKU${enCola ? '' : ` · ${pct}%`}`;
+  const relleno = document.getElementById('actRelleno');
+  relleno.style.width = `${pct}%`;
+  relleno.parentElement.classList.toggle('en-cola', !!enCola);
+  relleno.parentElement.setAttribute('aria-valuenow', pct);
+  let txt;
+  if (esperando) txt = `En espera: primero termina otra actualización (${numero(esperando.hechos)} de ${numero(esperando.total)}).`;
+  else if (enCola) txt = 'Empezando…';
+  else {
+    const partes = [`${numero(ok || hechos - fail)} actualizados`];
+    if (cambios) partes.push(`${numero(cambios)} con cambio de precio`);
+    if (fail) partes.push(`${numero(fail)} sin respuesta`);
+    txt = partes.join(' · ') + '.';
+    const min = iniciadoEn ? (Date.now() - new Date(iniciadoEn)) / 60000 : 0;
+    if (hechos >= 20 && min > 0.3) txt += ` Falta${min / hechos * (total - hechos) >= 1.5 ? 'n' : ''} ${minutosTxt(min / hechos * (total - hechos))}.`;
+  }
+  document.getElementById('actDetalle').textContent = txt;
+}
+
+async function terminar(s, { ok = 0, fail = 0, cambios = 0, estado }) {
+  seguimiento = null;
+  actPaso = 'listo';
+  const total = ok + fail;
+  const bien = ok > 0 && !['bloqueado', 'interrumpido', 'error'].includes(estado);
+  const titulo = bien ? 'Precios actualizados' : ok ? 'Quedó a medias' : 'Falabella no respondió';
+  btnRefreshAll.textContent = bien ? '✓ Listo' : '⚠️ Revisar';
+  setTimeout(() => { if (!seguimiento) btnRefreshAll.textContent = '↻ Actualizar precios'; }, 4000);
+  actCuerpo.innerHTML = `
+    <h2 class="act-titulo" id="actTitulo">${titulo}</h2>
+    <p class="act-nota">${esc(s.alcance || 'Todos los productos')}</p>
+    <div class="act-cifra"><strong>${numero(ok)}</strong><span>de ${numero(total)} SKU actualizados</span></div>
+    <p class="act-texto">${cambios ? `${numero(cambios)} con cambio de precio. ` : bien ? 'Ningún precio cambió. ' : ''}${fail ? `${numero(fail)} sin respuesta: conservan el último precio guardado.` : ''}</p>
+    <div class="act-botones"><button type="button" class="btn-primary" id="actFin">Listo</button></div>`;
+  document.getElementById('actFin').addEventListener('click', () => cerrarHoja(actOverlay));
+  cargarEstadoRefresh();
+  cargarTodo();
+  if (categoriaActiva && categoriaActiva !== CAT_CONNECT) recargarCategoria(categoriaActiva);
+}
+
+function pintarError(msg) {
+  actPaso = 'listo';
+  actCuerpo.innerHTML = `
+    <h2 class="act-titulo" id="actTitulo">No se pudo actualizar</h2>
+    <p class="act-texto">${esc(msg)}. Revisa la conexión y prueba de nuevo.</p>
+    <div class="act-botones"><button type="button" class="btn-secondary" id="actFin">Cerrar</button></div>`;
+  document.getElementById('actFin').addEventListener('click', () => cerrarHoja(actOverlay));
 }
 
 // ══════════════════════════════════════════

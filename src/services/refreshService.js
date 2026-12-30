@@ -16,6 +16,7 @@ async function enCurso() {
   return {
     tipo: run.tipo, detalle: run.detalle, solicitudId: null,
     total: run.total, hechos: run.ok + run.fail, ok: run.ok, fail: run.fail,
+    cambios: run.cambios, iniciadoEn: run.iniciadoEn,
   };
 }
 

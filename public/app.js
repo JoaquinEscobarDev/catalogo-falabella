@@ -138,6 +138,7 @@ const tipoInfo = nombre => TIPOS.find(t => t.nombre === nombre) || { nombre, ico
 
 // Productos de un tipo. "DV" reúne todas las devoluciones, que además
 // aparecen junto a su tipo (un iPhone DV está en Teléfonos y en DV).
+const esDV = sku => skusGuardados.some(s => s.sku === sku && s.categoria === CAT_DV);
 const skusDe = nombre => skusGuardados.filter(s => (nombre === CAT_DV ? s.categoria === CAT_DV : s.tipo === nombre));
 
 // Categoría interna donde se guarda un SKU de este tipo: la más usada por los
@@ -777,6 +778,9 @@ function renderGrid() {
   grid.querySelectorAll('.btn-cambiar').forEach(btn => {
     btn.addEventListener('click', () => toggleTodo(btn.dataset.sku));
   });
+  grid.querySelectorAll('.btn-vendido').forEach(btn => {
+    btn.addEventListener('click', () => marcarVendido(btn.dataset.sku));
+  });
   grid.querySelectorAll('.btn-upc').forEach(btn => {
     btn.addEventListener('click', () => editarUpc(btn.dataset.sku));
   });
@@ -941,6 +945,10 @@ function tarjeta({ sku, alias }, idx = -1) {
 
   const btnLabel = enLista ? '✓ En lista' : '🔖 Cambiar';
   const btnClass = enLista ? 'btn-cambiar en-lista' : 'btn-cambiar';
+  // Los DV son piezas únicas: en vez de cambiarles el precio, se marcan vendidos.
+  const btnPrincipal = esDV(sku)
+    ? `<button class="btn-vendido" data-sku="${sku}">✓ Vendido</button>`
+    : `<button class="${btnClass}" data-sku="${sku}">${btnLabel}</button>`;
 
   let cacheBadge = '';
   if (prod.cached && prod.updatedAt) {
@@ -986,7 +994,7 @@ function tarjeta({ sku, alias }, idx = -1) {
           ${prod.url ? `<a class="card-link" href="${prod.url}" target="_blank" rel="noopener">Ver →</a>` : '<span></span>'}
           <div style="display:flex;gap:6px;align-items:center">
             ${btnCuotas}
-            <button class="${btnClass}" data-sku="${sku}">${btnLabel}</button>
+            ${btnPrincipal}
           </div>
         </div>
       </div>
@@ -1045,6 +1053,78 @@ async function eliminarSku(sku) {
   renderTodo();
   renderCategorias();
 }
+
+// "Vendido" de un DV: sale de la vista al instante y se borra en el servidor a
+// los 6 segundos, para poder deshacer un toque por error. Si se cierra o se
+// cambia de página antes, el borrado se envía igual.
+const VENDIDO_ESPERA_MS = 6000;
+let ventaPendiente = null; // { item, posicion, timer }
+const avisoEl = document.createElement('div');
+avisoEl.className = 'aviso';
+avisoEl.setAttribute('role', 'status');
+document.body.appendChild(avisoEl);
+let avisoTimer = null;
+
+function mostrarAviso(texto, ms, alDeshacer) {
+  clearTimeout(avisoTimer);
+  avisoEl.innerHTML = `<span>${esc(texto)}</span>${alDeshacer ? '<button type="button">Deshacer</button>' : ''}`;
+  if (alDeshacer) avisoEl.querySelector('button').addEventListener('click', alDeshacer);
+  avisoEl.classList.add('visible');
+  avisoTimer = setTimeout(() => avisoEl.classList.remove('visible'), ms);
+}
+
+function refrescarTrasVenta() {
+  if (categoriaActiva) renderGrid();
+  renderCategorias();
+}
+
+function reponerVendido({ item, posicion }) {
+  if (!skusGuardados.some(s => s.sku === item.sku)) skusGuardados.splice(posicion, 0, item);
+  refrescarTrasVenta();
+}
+
+function marcarVendido(sku) {
+  confirmarVenta(); // si había otra esperando, se cierra ahora
+  const posicion = skusGuardados.findIndex(s => s.sku === sku);
+  if (posicion === -1) return;
+  const [item] = skusGuardados.splice(posicion, 1);
+  ventaPendiente = { item, posicion, timer: setTimeout(confirmarVenta, VENDIDO_ESPERA_MS) };
+  refrescarTrasVenta();
+  const unidades = stockCache[sku]?.stock;
+  const extra = unidades > 1 ? ` (tenía ${unidades} en stock)` : '';
+  mostrarAviso(`Vendido: ${productosCache[sku]?.nombre || sku}${extra}`, VENDIDO_ESPERA_MS, () => {
+    if (ventaPendiente?.item.sku !== sku) return;
+    clearTimeout(ventaPendiente.timer);
+    const venta = ventaPendiente;
+    ventaPendiente = null;
+    reponerVendido(venta);
+    mostrarAviso('Listo, el producto sigue en el catálogo', 2500);
+  });
+}
+
+async function confirmarVenta() {
+  const venta = ventaPendiente;
+  if (!venta) return;
+  ventaPendiente = null;
+  clearTimeout(venta.timer);
+  const { sku } = venta.item;
+  try {
+    const r = await fetch(`/api/skus/${sku}`, { method: 'DELETE', keepalive: true });
+    if (!r.ok) throw new Error();
+  } catch {
+    reponerVendido(venta);
+    mostrarAviso('No se pudo eliminar el producto. Prueba de nuevo.', 5000);
+    return;
+  }
+  delete productosCache[sku];
+  delete stockCache[sku];
+  if (todoItems.some(i => i.sku === sku)) {
+    todoItems = todoItems.filter(i => i.sku !== sku);
+    renderTodo();
+    fetch(`/api/todo/${sku}`, { method: 'DELETE' }).catch(() => {});
+  }
+}
+window.addEventListener('pagehide', confirmarVenta);
 
 function mostrarMsg(msg, tipo) {
   msgAgregar.textContent = msg;
@@ -1309,13 +1389,19 @@ async function buscarProductos(q) {
   searchBody.querySelectorAll('.btn-cambiar').forEach(btn => {
     btn.addEventListener('click', () => toggleTodo(btn.dataset.sku));
   });
+  searchBody.querySelectorAll('.btn-vendido').forEach(btn => {
+    btn.addEventListener('click', () => {
+      marcarVendido(btn.dataset.sku);
+      btn.closest('.card').remove();
+    });
+  });
 
   // Click en cualquier parte de la card (excepto botones/links) → ir a categoría
   searchBody.querySelectorAll('.card').forEach((el, i) => {
     const cat = tipoDeSku(resultados[i]?.sku);
     el.style.cursor = 'pointer';
     el.addEventListener('click', e => {
-      if (e.target.closest('.btn-cambiar') || e.target.closest('.card-link') || e.target.closest('.btn-cuotas') || e.target.closest('.btn-simular') || e.target.closest('.card-cupon-click')) return;
+      if (e.target.closest('.btn-cambiar') || e.target.closest('.btn-vendido') || e.target.closest('.card-link') || e.target.closest('.btn-cuotas') || e.target.closest('.btn-simular') || e.target.closest('.card-cupon-click')) return;
       cerrarBusqueda();
       abrirCategoria(cat);
     });

@@ -1,4 +1,5 @@
 const db = require('../config/database');
+const { tipoDe, detalleDe } = require('../utils/tipoProducto');
 
 function mapRowToProducto(row) {
   if (!row || row.nombre == null) return null;
@@ -22,12 +23,21 @@ function mapRowToProducto(row) {
 // Lista para la vista inicial (Agregar/Buscar SKU) — misma forma que la vieja tabla skus.
 async function findAll() {
   const { rows } = await db.query(`
-    SELECT p.sku, p.alias, c.nombre AS categoria, p.subcategoria, p.created_at
+    SELECT p.sku, p.alias, p.nombre, p.tipo, c.nombre AS categoria, p.subcategoria, p.created_at
     FROM products p
     JOIN categories c ON c.id = p.category_id
     ORDER BY p.created_at DESC
   `);
-  return rows;
+  return rows.map(({ nombre, ...r }) => {
+    const tipo = tipoDe({ ...r, nombre });
+    return { ...r, tipo, detalle: detalleDe(tipo, { nombre, alias: r.alias }) };
+  });
+}
+
+// SKUs de un tipo de producto. "DV" reúne todas las devoluciones.
+async function findSkusByTipo(tipo) {
+  const todos = await findAll();
+  return todos.filter(p => (tipo === 'DV' ? p.categoria === 'DV' : p.tipo === tipo)).map(p => p.sku).sort();
 }
 
 async function existsBySku(sku) {
@@ -35,10 +45,10 @@ async function existsBySku(sku) {
   return r.rowCount > 0;
 }
 
-async function insert(sku, alias, categoryId, subcategoria) {
+async function insert(sku, alias, categoryId, subcategoria, tipo) {
   await db.query(
-    'INSERT INTO products (sku, alias, category_id, subcategoria) VALUES ($1, $2, $3, $4)',
-    [sku, alias || null, categoryId, subcategoria || null]
+    'INSERT INTO products (sku, alias, category_id, subcategoria, tipo) VALUES ($1, $2, $3, $4, $5)',
+    [sku, alias || null, categoryId, subcategoria || null, tipo || null]
   );
 }
 
@@ -153,17 +163,26 @@ async function setUpc(sku, upc) {
 }
 
 async function findByCategoryName(nombreCategoria) {
+  return findConStock('c.nombre = $1', [nombreCategoria]);
+}
+
+async function findByTipo(tipo) {
+  return findConStock('p.sku = ANY($1)', [await findSkusByTipo(tipo)]);
+}
+
+async function findConStock(condicion, params) {
   const { rows } = await db.query(`
-    SELECT p.*, st.stock, st.store_name, o.precio_con_plan AS oferta_precio, o.tipo_precio AS oferta_tipo
+    SELECT p.*, c.nombre AS categoria, st.stock, st.store_name, o.precio_con_plan AS oferta_precio, o.tipo_precio AS oferta_tipo
     FROM products p
     JOIN categories c ON c.id = p.category_id
     LEFT JOIN stock_cache st ON st.sku = p.sku
     LEFT JOIN connect_ofertas o ON o.id_falabella = p.sku AND o.detectado_en > NOW() - INTERVAL '3 days'
-    WHERE c.nombre = $1
-  `, [nombreCategoria]);
+    WHERE ${condicion}
+  `, params);
 
   return rows.map(r => ({
     sku: r.sku,
+    categoria: r.categoria,
     alias: r.alias,
     producto: mapRowToProducto(r),
     stock: r.store_name ? { stock: r.stock, storeName: r.store_name } : null,
@@ -205,5 +224,5 @@ async function search(q) {
 
 module.exports = {
   findAll, existsBySku, insert, remove,
-  getPriceData, getCategoryName, findAllSkus, findMarcas, findCuponesEnFichas, findParaCupones, contarProductos, findSkusByCategoryName, getPreviousPrices, setPriceData, findByCategoryName, search, setUpc,
+  getPriceData, getCategoryName, findAllSkus, findMarcas, findCuponesEnFichas, findParaCupones, contarProductos, findSkusByCategoryName, findSkusByTipo, getPreviousPrices, setPriceData, findByCategoryName, findByTipo, search, setUpc,
 };

@@ -28,6 +28,14 @@
         <h1 id="headerTitle">Catálogo <span class="grad">Dominicos</span></h1>
       </div>
       <button class="btn-search-global" id="btnSearchGlobal" title="Buscar producto">🔍</button>
+      <button class="btn-search-global btn-estado-global" id="btnEstado" title="Actualización de precios" aria-label="Actualización de precios">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14.5 4l1.5-2M20 20v-5h-5"/></svg>
+        <span class="estado-punto" id="estadoPunto" hidden></span>
+      </button>
+      <button class="btn-search-global btn-cambios-global" id="btnCambios" title="Cambios de precio" aria-label="Cambios de precio">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>
+        <span class="nav-badge" id="navCambiosN" hidden>0</span>
+      </button>
       <button class="btn-search-global btn-cupones-global" id="btnCupones" title="Cupones de descuento">🎟️</button>
       <div class="header-actions" id="headerActions" style="display:none">
         <button id="btnRefreshAll" class="btn-secondary">↻ Actualizar precios</button>
@@ -52,9 +60,6 @@
         <div class="hero-stats" id="heroStats"></div>
       </div>
 
-      <div class="estado-refresh" id="estadoRefresh" style="display:none"></div>
-
-      <nav class="grupos-tabs" id="gruposTabs" aria-label="Grupos de categorías"></nav>
       <div class="categorias-grid" id="categoriasGrid"></div>
 
       <div class="seccion seccion-herramientas">
@@ -113,6 +118,7 @@
         <div class="barra-info">
           <span class="resultado-info" id="resultadoInfo"></span>
           <span class="filtros-activos" id="filtrosActivos"></span>
+          <button type="button" class="btn-refresh-mini" id="btnRefreshMini">↻ Actualizar</button>
         </div>
       </div>
 
@@ -201,41 +207,15 @@
     </div>
   </div>
 
-  <!-- Navegación inferior (celular y tablet) -->
-  <nav class="nav-inferior" id="navInferior" aria-label="Navegación">
-    <button type="button" data-nav="inicio" class="active">
-      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg><span>Inicio</span>
-    </button>
-    <button type="button" data-nav="buscar">
-      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Buscar</span>
-    </button>
-    <button type="button" data-nav="cambios">
-      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Cambios</span>
-      <span class="nav-badge" id="navCambiosN" hidden>0</span>
-    </button>
-    <a href="/garantias" data-nav="garantias">
-      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z"/></svg><span>Garantías</span>
-    </a>
-    <button type="button" data-nav="mas">
-      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>Más</span>
-    </button>
-  </nav>
-
-  <!-- Hoja "Más" -->
-  <div class="filtros-overlay" id="masOverlay">
-    <div class="filtros-sheet" role="dialog" aria-label="Más opciones">
+  <!-- Hoja de actualización de precios -->
+  <div class="filtros-overlay" id="estadoOverlay">
+    <div class="filtros-sheet" role="dialog" aria-label="Actualización de precios">
       <div class="sheet-asa" aria-hidden="true"></div>
       <div class="filtros-sheet-cabeza">
-        <span>Herramientas</span>
-        <button type="button" class="sheet-cerrar" id="masCerrar" aria-label="Cerrar">✕</button>
+        <span>Precios y stock</span>
+        <button type="button" class="sheet-cerrar" id="estadoCerrar" aria-label="Cerrar">✕</button>
       </div>
-      <div class="mas-lista">
-        <a class="mas-item" href="/garantias" style="--tono: var(--c-ambar)"><span class="mas-ico">🛡️</span><span class="mas-txt"><strong>Garantías extendidas</strong><small class="gext-resumen">Ventas del día y del mes</small></span></a>
-        <a class="mas-item" href="/puestos" style="--tono: var(--c-violeta)"><span class="mas-ico">🗺️</span><span class="mas-txt"><strong>Puestos de la semana</strong><small>Quién está en cada zona</small></span></a>
-        <a class="mas-item" href="/calculadoras" style="--tono: var(--c-cian)"><span class="mas-ico">🧮</span><span class="mas-txt"><strong>Calculadoras</strong><small>Mandato 18 meses · cuotas y diferido</small></span></a>
-        <button type="button" class="mas-item" id="masCupones" style="--tono: var(--c-magenta)"><span class="mas-ico">🎟️</span><span class="mas-txt"><strong>Cupones de descuento</strong><small>Vigentes y agregar a mano</small></span></button>
-        <button type="button" class="mas-item" id="masRefresh" style="--tono: var(--c-menta)"><span class="mas-ico">↻</span><span class="mas-txt"><strong>Actualizar precios</strong><small id="masRefreshSub">De la categoría abierta</small></span></button>
-      </div>
+      <div class="estado-refresh" id="estadoRefresh" style="display:none"></div>
     </div>
   </div>
 
@@ -412,6 +392,7 @@
     </div>
   </div>
 
+  <script src="/nav.js"></script>
   <script src="gext.js"></script>
   <script src="app.js"></script>
   <script>

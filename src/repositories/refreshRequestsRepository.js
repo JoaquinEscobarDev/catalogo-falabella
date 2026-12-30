@@ -1,9 +1,9 @@
 const db = require('../config/database');
 
-async function create(categoryId) {
+async function create(categoryId, tipo) {
   const { rows } = await db.query(
-    'INSERT INTO refresh_requests (category_id) VALUES ($1) RETURNING id',
-    [categoryId]
+    'INSERT INTO refresh_requests (category_id, tipo) VALUES ($1, $2) RETURNING id',
+    [categoryId, tipo || null]
   );
   return rows[0].id;
 }
@@ -20,7 +20,7 @@ async function getStatus(id) {
 
 async function findPending() {
   const { rows } = await db.query(`
-    SELECT r.id, c.nombre AS categoria
+    SELECT r.id, r.tipo, c.nombre AS categoria
     FROM refresh_requests r
     JOIN categories c ON c.id = r.category_id
     WHERE r.procesado = FALSE

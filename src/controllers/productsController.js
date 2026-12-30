@@ -6,9 +6,9 @@ const list = asyncHandler(async (req, res) => {
 });
 
 const create = asyncHandler(async (req, res) => {
-  const { sku, alias, categoria, subcategoria } = req.body;
+  const { sku, alias, categoria, subcategoria, tipo } = req.body;
   if (!sku) return res.status(400).json({ error: 'SKU requerido' });
-  await productService.create(sku.trim(), alias, categoria, subcategoria);
+  await productService.create(sku.trim(), alias, categoria, subcategoria, tipo);
   res.json({ ok: true });
 });
 
@@ -19,6 +19,10 @@ const remove = asyncHandler(async (req, res) => {
 
 const findByCategory = asyncHandler(async (req, res) => {
   res.json(await productService.findByCategory(req.params.nombre));
+});
+
+const findByTipo = asyncHandler(async (req, res) => {
+  res.json(await productService.findByTipo(req.params.tipo));
 });
 
 const getProducto = asyncHandler(async (req, res) => {
@@ -36,4 +40,4 @@ const setUpc = asyncHandler(async (req, res) => {
   res.json({ ok: true });
 });
 
-module.exports = { list, create, remove, findByCategory, getProducto, search, setUpc };
+module.exports = { list, create, remove, findByCategory, findByTipo, getProducto, search, setUpc };

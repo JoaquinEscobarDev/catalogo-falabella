@@ -77,26 +77,35 @@ function renderSubcats(skusCat) {
   cont.style.display = 'flex';
   cont.querySelectorAll('.subcat-chip').forEach(b => b.addEventListener('click', () => {
     subcatActiva = b.dataset.subcat;
-    renderGrid();
+    renderGridAnimado();
   }));
 }
 
 const CATEGORIAS = [
-  { nombre: CAT_CONNECT,          icono: '📶', especial: true },
-  { nombre: 'Computación',        icono: '💻' },
-  { nombre: 'Connect',            icono: '📡' },
-  { nombre: 'Isla',               icono: '🏝️' },
-  { nombre: 'TV',                 icono: '📺' },
-  { nombre: 'Consolas',           icono: '🎮' },
-  { nombre: 'Electro y Línea Blanca', icono: '🫧' },
-  { nombre: 'Relojes',            icono: '⌚' },
-  { nombre: 'Audífonos',          icono: '🎧' },
-  { nombre: 'Audífonos Cascos',   icono: '🎵' },
-  { nombre: 'Parlantes',          icono: '🔊' },
-  { nombre: 'Cuidado Personal',   icono: '✨' },
-  { nombre: 'Clima',              icono: '❄️' },
-  { nombre: 'Accesorios',         icono: '🔌' },
-  { nombre: 'DV',                 icono: '↩️' },
+  { nombre: CAT_CONNECT,          icono: '📶', especial: true, desc: 'Equipos con plan de compañía' },
+  { nombre: 'Computación',        icono: '💻', desc: 'Notebooks, tablets e impresoras' },
+  { nombre: 'Connect',            icono: '📱', desc: 'Celulares liberados' },
+  { nombre: 'Isla',               icono: '📸', desc: 'Cámaras, proyectores y gadgets' },
+  { nombre: 'TV',                 icono: '📺', desc: 'Televisores y barras de sonido' },
+  { nombre: 'Consolas',           icono: '🎮', desc: 'Consolas, juegos y controles' },
+  { nombre: 'Electro y Línea Blanca', icono: '🫧', desc: 'Refrigeración, lavado y cocina' },
+  { nombre: 'Relojes',            icono: '⌚', desc: 'Smartwatch y bandas' },
+  { nombre: 'Audífonos',          icono: '🎧', desc: 'In-ear y true wireless' },
+  { nombre: 'Audífonos Cascos',   icono: '🎵', desc: 'Over-ear y on-ear' },
+  { nombre: 'Parlantes',          icono: '🔊', desc: 'Bluetooth, torres y karaoke' },
+  { nombre: 'Cuidado Personal',   icono: '✨', desc: 'Pelo, afeitado y depilación' },
+  { nombre: 'Clima',              icono: '❄️', desc: 'Calefacción y ventilación' },
+  { nombre: 'Accesorios',         icono: '🔌', desc: 'Cargadores, cables y fundas' },
+  { nombre: 'DV',                 icono: '↩️', desc: 'Devoluciones a precio rebajado' },
+];
+
+// Cómo se agrupan las categorías en la portada. Cada grupo tiene su tono.
+const GRUPOS_CATEGORIAS = [
+  { nombre: 'Telefonía',            tono: 'var(--c-cian)',    cats: ['Connect', CAT_CONNECT, 'Relojes'] },
+  { nombre: 'Computación y gaming', corto: 'Computación', tono: 'var(--c-violeta)', cats: ['Computación', 'Consolas', 'Isla'] },
+  { nombre: 'Imagen y sonido', corto: 'TV y audio', tono: 'var(--c-magenta)', cats: ['TV', 'Audífonos', 'Audífonos Cascos', 'Parlantes'] },
+  { nombre: 'Hogar y cuidado', corto: 'Hogar', tono: 'var(--c-menta)',   cats: ['Electro y Línea Blanca', 'Clima', 'Cuidado Personal'] },
+  { nombre: 'Otros',                tono: 'var(--c-ambar)',   cats: ['Accesorios', 'DV'] },
 ];
 
 // ── Estado ──
@@ -159,12 +168,18 @@ async function init() {
 // ── Cambios de precio detectados por el refresh diario ──
 const NOMBRES_CAMPO = { normal: 'Normal', oferta: 'Oferta', cmr: 'CMR' };
 
+let ultimaFirmaTodo = null;
 async function cargarTodo() {
   let items;
   try {
     const r = await fetch('/api/todo');
     items = await r.json();
   } catch { return; }
+
+  // Si la lista no cambió no se redibuja nada (en celular se notaba el tirón cada 20 s).
+  const firma = JSON.stringify(items);
+  if (firma === ultimaFirmaTodo) return;
+  ultimaFirmaTodo = firma;
 
   const fmt = n => n != null ? `$${Number(n).toLocaleString('es-CL')}` : '—';
   todoItems = items.map(item => ({
@@ -194,28 +209,90 @@ async function cargarTodo() {
 
   renderTodo();
   renderGrid();
+  if (!categoriaActiva) renderHeroStats();
 }
 
 // ══════════════════════════════════════════
 // CATEGORÍAS
 // ══════════════════════════════════════════
 
+function contarCategoria(c) {
+  return c.especial
+    ? (connectDatos?.ofertas?.length ?? 0)
+    : skusGuardados.filter(s => s.categoria === c.nombre).length;
+}
+
+// Pestañas de grupo en la portada: '' = todos los grupos.
+let grupoActivo = '';
+
+function renderGruposTabs(grupos) {
+  const cont = document.getElementById('gruposTabs');
+  const tab = (valor, txt, n, tono) => `
+    <button type="button" class="grupo-tab${grupoActivo === valor ? ' active' : ''}" data-grupo="${esc(valor)}" style="--tono:${tono}">
+      ${esc(txt)}<span class="subcat-n">${n}</span>
+    </button>`;
+  const totalDe = g => g.cats.reduce((t, n) => t + contarCategoria(CATEGORIAS.find(c => c.nombre === n) || {}), 0);
+  cont.innerHTML = tab('', 'Todo', skusGuardados.length, 'var(--c-cian)')
+    + grupos.map(g => tab(g.nombre, g.corto || g.nombre, totalDe(g), g.tono)).join('');
+  cont.querySelectorAll('.grupo-tab').forEach(b => b.addEventListener('click', () => {
+    grupoActivo = b.dataset.grupo;
+    renderCategorias();
+    const activa = document.querySelector('.grupo-tab.active');
+    activa?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  }));
+}
+
 function renderCategorias() {
-  categoriasGrid.innerHTML = CATEGORIAS.map((c, i) => {
-    const count = c.especial
-      ? (connectDatos?.ofertas?.length ?? 0)
-      : skusGuardados.filter(s => s.categoria === c.nombre).length;
+  let i = 0;
+  // Las categorías que no estén en ningún grupo van a "Otros".
+  const agrupadas = new Set(GRUPOS_CATEGORIAS.flatMap(g => g.cats));
+  const grupos = GRUPOS_CATEGORIAS.map(g => ({
+    ...g,
+    cats: g.nombre === 'Otros' ? [...g.cats, ...CATEGORIAS.filter(c => !agrupadas.has(c.nombre)).map(c => c.nombre)] : g.cats,
+  }));
+  renderGruposTabs(grupos);
+  categoriasGrid.innerHTML = grupos.filter(g => !grupoActivo || g.nombre === grupoActivo).map(g => {
+    const cats = g.cats.map(n => CATEGORIAS.find(c => c.nombre === n)).filter(Boolean);
+    if (!cats.length) return '';
+    const total = cats.reduce((t, c) => t + contarCategoria(c), 0);
+    const tiles = cats.map(c => {
+      const count = contarCategoria(c);
+      return `
+        <button type="button" class="categoria-card" data-cat="${esc(c.nombre)}" style="--i:${i++}">
+          <span class="categoria-fila">
+            <span class="categoria-icon">${c.icono}</span>
+            <span class="categoria-count ${count === 0 ? 'empty' : ''}">${count}</span>
+          </span>
+          <span class="categoria-nombre">${esc(c.nombre)}</span>
+          <span class="categoria-desc">${esc(c.desc || '')}</span>
+        </button>`;
+    }).join('');
     return `
-      <div class="categoria-card" data-cat="${c.nombre}" style="--i:${i}">
-        <span class="categoria-count ${count === 0 ? 'empty' : ''}">${count}</span>
-        <span class="categoria-icon">${c.icono}</span>
-        <span class="categoria-nombre">${c.nombre}</span>
-      </div>`;
+      <section class="seccion" style="--tono:${g.tono}">
+        <div class="seccion-cabeza">
+          <h3 class="seccion-titulo">${esc(g.nombre)}</h3>
+          <span class="seccion-linea"></span>
+          <span class="seccion-total">${total} productos</span>
+        </div>
+        <div class="seccion-grid">${tiles}</div>
+      </section>`;
   }).join('');
 
   categoriasGrid.querySelectorAll('.categoria-card').forEach(card => {
     card.addEventListener('click', () => abrirCategoria(card.dataset.cat));
   });
+  renderHeroStats();
+}
+
+// Cifras de la portada: productos, categorías, cambios de precio pendientes.
+function renderHeroStats() {
+  const el = document.getElementById('heroStats');
+  if (!el) return;
+  const conProductos = CATEGORIAS.filter(c => !c.especial && contarCategoria(c) > 0).length;
+  const stat = (n, txt) => `<div class="hero-stat"><span class="hero-stat-n" data-n="${n}">${n.toLocaleString('es-CL')}</span><span class="hero-stat-txt">${txt}</span></div>`;
+  el.innerHTML = stat(skusGuardados.length, 'productos')
+    + stat(conProductos, 'categorías')
+    + stat(todoItems.length, 'cambios');
 }
 
 // El botón "← Categorías" y el botón atrás del navegador hacen lo mismo:
@@ -234,23 +311,30 @@ async function mostrarVistaProductos(nombre) {
   viewProductos.classList.remove('view-enter');
   void viewProductos.offsetWidth;
   viewProductos.classList.add('view-enter');
-  btnBack.style.display        = 'inline-block';
+  btnBack.style.display        = 'inline-grid';
+  document.body.classList.add('en-categoria');
   headerActions.style.display  = 'flex';
   const cat = CATEGORIAS.find(c => c.nombre === nombre);
-  headerTitle.textContent = `${cat.icono} ${nombre}`;
+  headerTitle.innerHTML = `<span class="titulo-icono">${cat.icono}</span>${esc(nombre)}`;
   filtroInput.value = '';
   filtroMarca.value = '';
   subcatActiva = '';
+  precioFiltro = { min: null, max: null };
   gridPrimeraVez = true;
   actualizarFab();
 
   // "Equipos con plan" no es una categoría del catálogo: sin agregar SKU,
   // sin "Actualizar precios" ni lista de cambios.
   const esConnect = nombre === CAT_CONNECT;
-  document.getElementById('addPanel').style.display = esConnect ? 'none' : '';
+  document.getElementById('addPanel').classList.remove('abierto');
+  document.getElementById('btnAgregarToggle').hidden = esConnect;
+  document.getElementById('filtroOrden').value = 'precio-asc';
+  marcarOrden();
+  window.scrollTo(0, 0);
+  marcarNav(null);
   document.getElementById('todoSidebar').style.display = esConnect ? 'none' : '';
   headerActions.style.display = esConnect ? 'none' : 'flex';
-  filtroInput.placeholder = esConnect ? '🔍 Buscar equipo o marca…' : '🔍 Filtrar por nombre, SKU o alias…';
+  filtroInput.placeholder = esConnect ? 'Buscar equipo o marca…' : 'Filtrar aquí…';
   if (esConnect) {
     renderGrid();
     await cargarPlanesConnect();
@@ -291,11 +375,13 @@ function mostrarVistaCategorias() {
   void viewCategorias.offsetWidth;
   viewCategorias.classList.add('view-enter');
   btnBack.style.display        = 'none';
+  document.body.classList.remove('en-categoria');
   headerActions.style.display  = 'none';
-  headerTitle.textContent      = '🛒 Catálogo Falabella';
+  headerTitle.innerHTML        = 'Catálogo <span class="grad">Dominicos</span>';
   todoFab.style.display        = 'none';
   renderCategorias();
   cargarEstadoRefresh();
+  marcarNav('inicio');
 }
 
 btnBack.addEventListener('click', () => history.back());
@@ -305,8 +391,223 @@ window.addEventListener('popstate', (e) => {
   else mostrarVistaCategorias();
 });
 
-filtroInput.addEventListener('input', renderGrid);
-filtroMarca.addEventListener('change', renderGrid);
+filtroInput.addEventListener('input', () => renderGridAnimado());
+filtroMarca.addEventListener('change', () => renderGridAnimado());
+
+// ── Hoja de filtros (marca, orden, precio) ──
+const filtrosOverlay = document.getElementById('filtrosOverlay');
+const filtroOrdenEl  = document.getElementById('filtroOrden');
+const NOMBRE_ORDEN   = { 'precio-asc': 'Menor precio', 'precio-desc': 'Mayor precio', nombre: 'Nombre A–Z', stock: 'Más stock' };
+
+function marcarOrden() {
+  document.querySelectorAll('#ordenOpciones button').forEach(b => b.classList.toggle('active', b.dataset.orden === filtroOrdenEl.value));
+}
+document.querySelectorAll('#ordenOpciones button').forEach(b => b.addEventListener('click', () => {
+  filtroOrdenEl.value = b.dataset.orden;
+  marcarOrden();
+  renderGridAnimado();
+}));
+const cerrarHoja = el => el.classList.remove('open');
+document.getElementById('btnFiltros').addEventListener('click', () => filtrosOverlay.classList.add('open'));
+document.getElementById('filtrosCerrar').addEventListener('click', () => cerrarHoja(filtrosOverlay));
+document.getElementById('filtrosVer').addEventListener('click', () => cerrarHoja(filtrosOverlay));
+document.getElementById('filtrosLimpiar').addEventListener('click', limpiarFiltros);
+[filtrosOverlay, document.getElementById('masOverlay')].forEach(o => o.addEventListener('click', e => { if (e.target === o) cerrarHoja(o); }));
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { cerrarHoja(filtrosOverlay); cerrarHoja(document.getElementById('masOverlay')); }
+});
+
+function limpiarFiltros() {
+  filtroMarca.value = '';
+  filtroOrdenEl.value = 'precio-asc';
+  marcarOrden();
+  precioFiltro = { min: null, max: null };
+  renderGridAnimado();
+}
+
+// Cuenta de filtros activos en el botón y etiquetas para quitarlos de a uno.
+function renderFiltrosActivos(total) {
+  const activos = [];
+  if (filtroMarca.value) activos.push(['marca', filtroMarca.value]);
+  if (precioFiltro.min != null || precioFiltro.max != null) {
+    const { min, max } = precioFiltro;
+    activos.push(['precio', min == null ? `Hasta ${fmtCorto(max)}` : max == null ? `Desde ${fmtCorto(min)}` : `${fmtCorto(min)} – ${fmtCorto(max)}`]);
+  }
+  if (filtroOrdenEl.value !== 'precio-asc') activos.push(['orden', NOMBRE_ORDEN[filtroOrdenEl.value]]);
+  const n = document.getElementById('filtrosN');
+  n.textContent = activos.length;
+  n.hidden = !activos.length;
+  document.getElementById('filtrosVer').textContent = `Ver ${total} producto${total === 1 ? '' : 's'}`;
+  const cont = document.getElementById('filtrosActivos');
+  cont.innerHTML = activos.map(([t, txt]) => `<button type="button" class="filtro-activo" data-t="${t}">${esc(txt)} <span aria-hidden="true">✕</span></button>`).join('');
+  cont.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.t === 'marca') filtroMarca.value = '';
+    if (b.dataset.t === 'precio') precioFiltro = { min: null, max: null };
+    if (b.dataset.t === 'orden') { filtroOrdenEl.value = 'precio-asc'; marcarOrden(); }
+    renderGridAnimado();
+  }));
+}
+
+// "＋" abre y cierra el formulario para agregar un SKU.
+document.getElementById('btnAgregarToggle').addEventListener('click', () => {
+  if (document.getElementById('addPanel').classList.toggle('abierto')) inputSku.focus();
+});
+
+// ── Navegación inferior (celular y tablet) ──
+function marcarNav(clave) {
+  document.querySelectorAll('#navInferior [data-nav]').forEach(b => b.classList.toggle('active', b.dataset.nav === clave));
+}
+document.querySelector('[data-nav="inicio"]').addEventListener('click', () => {
+  if (categoriaActiva) history.back();
+  else window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+document.querySelector('[data-nav="buscar"]').addEventListener('click', () => btnSearchGlobal?.click());
+document.querySelector('[data-nav="cambios"]').addEventListener('click', () => todoOverlay.classList.add('open'));
+const masOverlay = document.getElementById('masOverlay');
+document.querySelector('[data-nav="mas"]').addEventListener('click', () => {
+  const hayCat = categoriaActiva && categoriaActiva !== CAT_CONNECT;
+  document.getElementById('masRefresh').style.display = hayCat ? '' : 'none';
+  document.getElementById('masRefreshSub').textContent = hayCat ? `De ${categoriaActiva}` : '';
+  masOverlay.classList.add('open');
+});
+document.getElementById('masCerrar').addEventListener('click', () => cerrarHoja(masOverlay));
+document.getElementById('masCupones').addEventListener('click', () => { cerrarHoja(masOverlay); btnCupones.click(); });
+document.getElementById('masRefresh').addEventListener('click', () => { cerrarHoja(masOverlay); btnRefreshAll.click(); });
+
+// Re-render pedido por el usuario (filtros): la grilla hace un fundido corto.
+// Los re-render automáticos (cada 20 s) no animan para no parpadear.
+function renderGridAnimado() {
+  renderGrid();
+  grid.classList.remove('grid-refresco');
+  void grid.offsetWidth;
+  grid.classList.add('grid-refresco');
+}
+
+// ══════════════════════════════════════════
+// FILTRO DE PRECIO (rango doble + atajos) Y ORDEN
+// ══════════════════════════════════════════
+let precioFiltro = { min: null, max: null };   // null = sin límite
+let precioLimites = { lo: 0, hi: 0 };          // extremos de la categoría actual
+const PASOS_RANGO = 1000;
+const precioMinEl = document.getElementById('precioMin');
+const precioMaxEl = document.getElementById('precioMax');
+const precioValoresEl = document.getElementById('precioValores');
+const precioResetEl = document.getElementById('precioReset');
+const rangoRellenoEl = document.getElementById('rangoRelleno');
+const precioRapidosEl = document.getElementById('precioRapidos');
+precioMinEl.max = precioMaxEl.max = PASOS_RANGO;
+precioMaxEl.value = PASOS_RANGO;
+
+// Escala cuadrática: más precisión en los precios bajos, donde hay más productos.
+const posAPrecio = pos => {
+  const { lo, hi } = precioLimites;
+  const v = lo + (hi - lo) * (pos / PASOS_RANGO) ** 2;
+  return Math.round(v / 1000) * 1000;
+};
+const precioAPos = precio => {
+  const { lo, hi } = precioLimites;
+  if (hi <= lo) return 0;
+  return Math.round(Math.sqrt(Math.min(1, Math.max(0, (precio - lo) / (hi - lo)))) * PASOS_RANGO);
+};
+const fmtCorto = n => n >= 1e6 ? `$${(n / 1e6).toLocaleString('es-CL', { maximumFractionDigits: 1 })} M`
+  : n >= 1000 ? `$${Math.round(n / 1000).toLocaleString('es-CL')} mil` : fmtPesos(n);
+
+const ATAJOS_PRECIO = [
+  { txt: 'Hasta $50 mil',     min: null,   max: 50000 },
+  { txt: '$50–150 mil',       min: 50000,  max: 150000 },
+  { txt: '$150–400 mil',      min: 150000, max: 400000 },
+  { txt: '$400 mil – $1 M',   min: 400000, max: 1000000 },
+  { txt: 'Más de $1 M',       min: 1000000, max: null },
+];
+
+function pasaPrecio(precio) {
+  if (precioFiltro.min == null && precioFiltro.max == null) return true;
+  if (!Number.isFinite(precio)) return false;
+  if (precioFiltro.min != null && precio < precioFiltro.min) return false;
+  if (precioFiltro.max != null && precio > precioFiltro.max) return false;
+  return true;
+}
+
+// Ajusta el control a los precios de la categoría y pinta los atajos que tengan productos.
+function actualizarFiltroPrecio(precios) {
+  const validos = precios.filter(Number.isFinite);
+  const cont = document.getElementById('precioFiltro');
+  if (validos.length < 2) { cont.style.display = 'none'; return; }
+  cont.style.display = '';
+  precioLimites = { lo: Math.floor(Math.min(...validos) / 1000) * 1000, hi: Math.ceil(Math.max(...validos) / 1000) * 1000 };
+  if (document.activeElement !== precioMinEl && document.activeElement !== precioMaxEl) {
+    precioMinEl.value = precioFiltro.min == null ? 0 : precioAPos(precioFiltro.min);
+    precioMaxEl.value = precioFiltro.max == null ? PASOS_RANGO : precioAPos(precioFiltro.max);
+  }
+  pintarRango();
+  precioRapidosEl.innerHTML = ATAJOS_PRECIO.map((a, i) => {
+    const n = validos.filter(p => (a.min == null || p >= a.min) && (a.max == null || p <= a.max)).length;
+    if (!n) return '';
+    const activo = precioFiltro.min === a.min && precioFiltro.max === a.max;
+    return `<button type="button" class="precio-chip${activo ? ' active' : ''}" data-i="${i}">${a.txt}<span class="subcat-n">${n}</span></button>`;
+  }).join('');
+  precioRapidosEl.querySelectorAll('.precio-chip').forEach(b => b.addEventListener('click', () => {
+    const a = ATAJOS_PRECIO[b.dataset.i];
+    const activo = precioFiltro.min === a.min && precioFiltro.max === a.max;
+    precioFiltro = activo ? { min: null, max: null } : { min: a.min, max: a.max };
+    precioMinEl.value = precioFiltro.min == null ? 0 : precioAPos(precioFiltro.min);
+    precioMaxEl.value = precioFiltro.max == null ? PASOS_RANGO : precioAPos(precioFiltro.max);
+    renderGridAnimado();
+  }));
+}
+
+function pintarRango() {
+  const a = Number(precioMinEl.value) / PASOS_RANGO * 100;
+  const b = Number(precioMaxEl.value) / PASOS_RANGO * 100;
+  rangoRellenoEl.style.left = `${a}%`;
+  rangoRellenoEl.style.right = `${100 - b}%`;
+  const min = precioFiltro.min ?? precioLimites.lo;
+  const max = precioFiltro.max ?? precioLimites.hi;
+  precioValoresEl.textContent = `${fmtCorto(min)} — ${fmtCorto(max)}`;
+  precioResetEl.hidden = precioFiltro.min == null && precioFiltro.max == null;
+}
+
+let rangoDebounce = null;
+function alMoverRango(e) {
+  let a = Number(precioMinEl.value), b = Number(precioMaxEl.value);
+  // Los dos tiradores no se cruzan.
+  if (a > b) { if (e.target === precioMinEl) precioMinEl.value = a = b; else precioMaxEl.value = b = a; }
+  precioFiltro = {
+    min: a <= 0 ? null : posAPrecio(a),
+    max: b >= PASOS_RANGO ? null : posAPrecio(b),
+  };
+  pintarRango();
+  clearTimeout(rangoDebounce);
+  rangoDebounce = setTimeout(renderGrid, 90);
+}
+precioMinEl.addEventListener('input', alMoverRango);
+precioMaxEl.addEventListener('input', alMoverRango);
+precioResetEl.addEventListener('click', () => {
+  precioFiltro = { min: null, max: null };
+  precioMinEl.value = 0; precioMaxEl.value = PASOS_RANGO;
+  renderGridAnimado();
+});
+
+function ordenar(lista, { precio, nombre, stock }) {
+  const modo = document.getElementById('filtroOrden').value;
+  const cmp = {
+    'precio-asc':  (a, b) => precio(a) - precio(b),
+    'precio-desc': (a, b) => (Number.isFinite(precio(b)) ? precio(b) : -1) - (Number.isFinite(precio(a)) ? precio(a) : -1),
+    'nombre':      (a, b) => nombre(a).localeCompare(nombre(b), 'es'),
+    'stock':       (a, b) => (stock(b) ?? -1) - (stock(a) ?? -1) || precio(a) - precio(b),
+  }[modo] || ((a, b) => precio(a) - precio(b));
+  return lista.sort(cmp);
+}
+
+function renderResultadoInfo(n, total, precios) {
+  const el = document.getElementById('resultadoInfo');
+  const validos = precios.filter(Number.isFinite);
+  const desde = validos.length ? ` · desde <strong>${fmtPesos(Math.min(...validos))}</strong>` : '';
+  renderFiltrosActivos(n);
+  el.innerHTML = n === total
+    ? `<strong>${n}</strong> productos${desde}`
+    : `<strong>${n}</strong> de ${total} productos${desde}`;
+}
 
 async function agregarSku(sku, alias) {
   if (!sku || !categoriaActiva) return false;
@@ -470,18 +771,28 @@ function renderGrid() {
   renderSubcats(skusCat);
   actualizarFiltroMarca(skusCat);
   const marcaSeleccionada = filtroMarca.value;
-  const lista    = skusCat.filter(s => {
+  const precioDe = s => precioOrden(productosCache[s.sku]);
+  actualizarFiltroPrecio(skusCat.map(precioDe));
+  const lista = ordenar(skusCat.filter(s => {
     const prod = productosCache[s.sku];
     if (subcatActiva && subcategoriaDe(s) !== subcatActiva) return false;
     if (marcaSeleccionada && prod?.marca !== marcaSeleccionada) return false;
+    if (prod !== undefined && !pasaPrecio(precioDe(s))) return false;
     if (!palabras.length) return true;
     const nombre  = prod?.nombre || '';
-    const haystack = normalizarTexto(`${s.sku} ${s.alias || ''} ${nombre}`);
+    const haystack = normalizarTexto(`${s.sku} ${s.alias || ''} ${nombre} ${prod?.upc || ''} ${prod?.marca || ''}`);
     return palabras.every(p => haystack.includes(p));
-  }).sort((a, b) => precioOrden(productosCache[a.sku]) - precioOrden(productosCache[b.sku]));
+  }), {
+    precio: precioDe,
+    nombre: s => productosCache[s.sku]?.nombre || s.alias || '',
+    stock: s => stockCache[s.sku]?.stock,
+  });
+  renderResultadoInfo(lista.length, skusCat.length, lista.map(precioDe));
 
   if (!lista.length) {
-    grid.innerHTML = '<div class="empty-state">No hay productos en esta categoría.<br>Agregá un SKU arriba.</div>';
+    grid.innerHTML = skusCat.length
+      ? '<div class="empty-state"><span class="empty-icono">⌕</span>Ningún producto coincide con los filtros.</div>'
+      : '<div class="empty-state"><span class="empty-icono">📦</span>No hay productos en esta categoría.<br>Agrega un SKU arriba.</div>';
     return;
   }
   // Solo animar cuando ya hay datos reales (no skeletons de carga)
@@ -618,7 +929,7 @@ function tarjeta({ sku, alias }, idx = -1) {
   let bloquePrecio = '';
   if (prod.precioOferta) {
     bloquePrecio = `
-      <div class="precio-fila"><span class="precio-label">Normal</span><span class="precio-tachado">${fmt(prod.precio) || '—'}</span></div>
+      ${prod.precio ? `<div class="precio-fila"><span class="precio-label">Normal</span><span class="precio-tachado">${fmt(prod.precio)}</span></div>` : ''}
       <div class="precio-fila"><span class="precio-label">Oferta</span><span class="precio-oferta">${fmt(prod.precioOferta)}</span></div>
       ${cmrRow}`;
   } else if (prod.precio) {
@@ -634,14 +945,14 @@ function tarjeta({ sku, alias }, idx = -1) {
     // Comisión GEXT: valor de la garantía sin IVA × porcentaje del tipo de producto.
     const guardado = skusGuardados.find(s => s.sku === sku);
     const tipo = window.GEXT?.tipoGext(prod.nombre || alias, guardado?.categoria, guardado ? subcategoriaDe(guardado) : null);
-    const com = v => (tipo ? `<span class="garantia-com">· comisión ${fmt(GEXT.comisionGext(v, tipo))}</span>` : '');
+    const com = v => (tipo ? `<span class="garantia-com">Com. ${fmt(GEXT.comisionGext(v, tipo))}</span>` : '');
     const filas = [
-      prod.garantia1a ? `<span class="garantia-item">1a: ${fmt(prod.garantia1a)}${com(prod.garantia1a)}</span>` : '',
-      prod.garantia2a ? `<span class="garantia-item">2a: ${fmt(prod.garantia2a)}${com(prod.garantia2a)}</span>` : '',
-      prod.garantia3a ? `<span class="garantia-item">3a: ${fmt(prod.garantia3a)}${com(prod.garantia3a)}</span>` : '',
+      prod.garantia1a ? `<span class="garantia-item"><small>1 año</small><b>${fmt(prod.garantia1a)}</b>${com(prod.garantia1a)}</span>` : '',
+      prod.garantia2a ? `<span class="garantia-item"><small>2 años</small><b>${fmt(prod.garantia2a)}</b>${com(prod.garantia2a)}</span>` : '',
+      prod.garantia3a ? `<span class="garantia-item"><small>3 años</small><b>${fmt(prod.garantia3a)}</b>${com(prod.garantia3a)}</span>` : '',
     ].filter(Boolean).join('');
     const pctTxt = tipo ? `<span class="garantia-tipo">Comisión: ${tipo.nombre} · ${String(tipo.factor).replace('.', ',')}% del valor sin IVA</span>` : '';
-    bloqueGarantia = `<div class="card-garantia"><span class="garantia-label">🛡️ Garantía ext.</span>${filas}${pctTxt}</div>`;
+    bloqueGarantia = `<div class="card-garantia"><span class="garantia-label">🛡️ Garantía extendida</span><div class="garantia-filas">${filas}</div>${pctTxt}</div>`;
   }
 
   const bloqueCuotas = prod.cuotasSinInteres
@@ -691,13 +1002,14 @@ function tarjeta({ sku, alias }, idx = -1) {
             </button>
           </div>
           <div class="card-precios">${bloquePrecio}</div>
+        </div>
+        <div class="card-extra">
           ${bloqueCupon}
           ${bloqueConnect}
           ${bloqueDespacho}
           ${bloqueCuotas}
           ${bloqueGarantia}
-          ${badgeStock(sku)}
-          ${cacheBadge}
+          <div class="card-estado">${badgeStock(sku)}${cacheBadge}</div>
         </div>
         <div class="card-footer">
           ${prod.url ? `<a class="card-link" href="${prod.url}" target="_blank" rel="noopener">Ver →</a>` : '<span></span>'}
@@ -774,6 +1086,7 @@ function mostrarMsg(msg, tipo) {
 // ══════════════════════════════════════════
 
 async function toggleTodo(sku) {
+  ultimaFirmaTodo = null;
   const idx = todoItems.findIndex(item => item.sku === sku);
   if (idx !== -1) {
     todoItems.splice(idx, 1);
@@ -786,6 +1099,7 @@ async function toggleTodo(sku) {
 }
 
 async function limpiarTodo() {
+  ultimaFirmaTodo = null;
   todoItems = [];
   renderTodo();
   renderGrid();
@@ -860,6 +1174,9 @@ function renderTodo() {
 
 function actualizarFab() {
   todoFabCount.textContent = todoItems.length;
+  const navN = document.getElementById('navCambiosN');
+  navN.textContent = todoItems.length;
+  navN.hidden = !todoItems.length;
   if (categoriaActiva) todoFab.style.display = 'flex';
   todoFab.classList.toggle('has-items', todoItems.length > 0);
 }
@@ -2248,6 +2565,8 @@ function tarjetaConnect(o) {
             ${o.precioSinPlan ? `<div class="precio-fila"><span class="precio-label">Sin plan</span><span class="precio-normal">${fmtPesos(o.precioSinPlan)}</span></div>` : ''}
             <div class="precio-fila"><span class="precio-label">Pie inicial desde${TIPO_PRECIO[o.tipoPrecio] ? ` (${TIPO_PRECIO[o.tipoPrecio]})` : ''}</span><span class="precio-oferta">${fmtPesos(o.precioConPlan)}</span></div>
           </div>
+        </div>
+        <div class="card-extra">
           <div class="connect-companias">${ORDEN_COMPANIAS.map(c => lineaCompania(o, c)).join('')}</div>
         </div>
         <div class="card-footer">
@@ -2268,11 +2587,15 @@ function renderGridConnect() {
   if (marcas.includes(seleccion)) filtroMarca.value = seleccion;
 
   const palabras = normalizarTexto(filtroInput.value).trim().split(/\s+/).filter(Boolean);
-  const lista = ofertas.filter(o => {
+  const precioDe = o => o.precioSinPlan || o.precioConPlan || Infinity;
+  actualizarFiltroPrecio(ofertas.map(precioDe));
+  const lista = ordenar(ofertas.filter(o => {
     if (filtroMarca.value && o.marca !== filtroMarca.value) return false;
+    if (!pasaPrecio(precioDe(o))) return false;
     const texto = normalizarTexto(`${o.nombre || ''} ${o.marca || ''}`);
     return palabras.every(p => texto.includes(p));
-  });
+  }), { precio: precioDe, nombre: o => o.nombre || '', stock: () => null });
+  renderResultadoInfo(lista.length, ofertas.length, lista.map(precioDe));
 
   if (!ofertas.length) {
     grid.innerHTML = '<div class="empty-state">Todavía no se leyeron los equipos con plan.<br>Se leen de falabella.com en cada actualización completa de precios.</div>';
@@ -2287,8 +2610,8 @@ function renderGridConnect() {
 // GARANTÍAS EXTENDIDAS (botón de la portada → /garantias)
 // ══════════════════════════════════════════
 async function cargarResumenGarantias() {
-  const sub = document.getElementById('gextSub');
-  if (!sub) return;
+  const subs = document.querySelectorAll('.gext-resumen');
+  if (!subs.length) return;
   try {
     const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
     // Período de pago: del 15 al 14. Mes comercial: del 1 a fin de mes.
@@ -2299,6 +2622,62 @@ async function cargarResumenGarantias() {
     if (!r.ok) return;
     const { registros = [] } = await r.json();
     const suma = lista => lista.reduce((s, x) => s + x.cantidad, 0);
-    sub.textContent = `Hoy: ${suma(registros.filter(x => x.fecha === hoy))} · Mes: ${suma(registros.filter(x => x.fecha >= inicioMes))} · Pago (15–14): ${suma(registros.filter(x => x.fecha >= inicioPago))}`;
+    const resumen = `Hoy: ${suma(registros.filter(x => x.fecha === hoy))} · Mes: ${suma(registros.filter(x => x.fecha >= inicioMes))} · Pago (15–14): ${suma(registros.filter(x => x.fecha >= inicioPago))}`;
+    subs.forEach(el => { el.textContent = resumen; });
   } catch { /* sin conexión: queda el texto por defecto */ }
 }
+
+
+// ══════════════════════════════════════════
+// EFECTOS DE INTERFAZ
+// ══════════════════════════════════════════
+(function efectosUI() {
+  const reducido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Header de vidrio que se compacta al hacer scroll.
+  const header = document.querySelector('header');
+  const alScroll = () => header.classList.toggle('scrolled', window.scrollY > 8);
+  window.addEventListener('scroll', alScroll, { passive: true });
+  alScroll();
+
+  // Buscador grande de la portada y atajo "/" abren la búsqueda global.
+  document.getElementById('heroBuscar')?.addEventListener('click', () => btnSearchGlobal?.click());
+  document.addEventListener('keydown', e => {
+    if (e.key !== '/' || e.target.closest('input, textarea, select')) return;
+    e.preventDefault();
+    btnSearchGlobal?.click();
+  });
+
+  if (reducido) return;
+
+  // Onda al presionar botones.
+  document.addEventListener('pointerdown', e => {
+    const b = e.target.closest?.('button, .gext-btn');
+    if (!b || b.disabled) return;
+    const r = b.getBoundingClientRect();
+    const d = Math.max(r.width, r.height) * 2;
+    const o = document.createElement('span');
+    o.className = 'onda';
+    o.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
+    if (getComputedStyle(b).position === 'static') b.style.position = 'relative';
+    b.classList.add('con-onda');
+    b.appendChild(o);
+    setTimeout(() => o.remove(), 600);
+  });
+
+  // Las cifras de la portada cuentan hacia arriba al aparecer.
+  const contar = el => {
+    const fin = Number(el.dataset.n) || 0;
+    if (!fin || el.dataset.contado === String(fin)) return;
+    el.dataset.contado = String(fin);
+    const t0 = performance.now(), dur = 700;
+    const paso = t => {
+      const k = Math.min(1, (t - t0) / dur);
+      el.textContent = Math.round(fin * (1 - (1 - k) ** 3)).toLocaleString('es-CL');
+      if (k < 1) requestAnimationFrame(paso);
+    };
+    requestAnimationFrame(paso);
+  };
+  new MutationObserver(() => document.querySelectorAll('.hero-stat-n').forEach(contar))
+    .observe(document.getElementById('heroStats'), { childList: true });
+})();

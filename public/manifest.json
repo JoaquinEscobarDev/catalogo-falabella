@@ -1,11 +1,11 @@
 {
-  "name": "Catálogo Falabella",
-  "short_name": "Catálogo",
-  "description": "Catálogo de precios Falabella - Los Dominicos",
+  "name": "Catálogo Dominicos",
+  "short_name": "Dominicos",
+  "description": "Catálogo de precios y stock · Tienda Los Dominicos",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0d1117",
-  "theme_color": "#0d1117",
+  "background_color": "#06070d",
+  "theme_color": "#06070d",
   "lang": "es",
   "orientation": "portrait-primary",
   "icons": [

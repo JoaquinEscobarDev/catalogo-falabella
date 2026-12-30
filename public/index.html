@@ -3,22 +3,29 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Catálogo Falabella</title>
+  <title>Catálogo Dominicos</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" />
   <link rel="stylesheet" href="style.css" />
   <link rel="manifest" href="/manifest.json" />
-  <meta name="theme-color" content="#0d1117" />
+  <meta name="theme-color" content="#06070d" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Catálogo" />
+  <meta name="apple-mobile-web-app-title" content="Dominicos" />
   <link rel="apple-touch-icon" href="/icon.svg" />
 </head>
 <body>
+  <div class="fondo-aurora" aria-hidden="true"><span></span><span></span><span></span></div>
 
   <header>
     <div class="header-inner">
       <div class="header-left">
-        <button id="btnBack" class="btn-back" style="display:none">← Categorías</button>
-        <h1 id="headerTitle">🛒 Catálogo Falabella</h1>
+        <button id="btnBack" class="btn-back" style="display:none" aria-label="Volver a categorías">←</button>
+        <a class="marca" href="/" aria-label="Catálogo Dominicos">
+          <span class="marca-logo" aria-hidden="true"></span>
+        </a>
+        <h1 id="headerTitle">Catálogo <span class="grad">Dominicos</span></h1>
       </div>
       <button class="btn-search-global" id="btnSearchGlobal" title="Buscar producto">🔍</button>
       <button class="btn-search-global btn-cupones-global" id="btnCupones" title="Cupones de descuento">🎟️</button>
@@ -32,55 +39,91 @@
 
     <!-- ── Vista: Selección de categoría ── -->
     <section id="viewCategorias">
-      <p class="subtitle">Seleccioná una zona para revisar sus precios</p>
+      <div class="hero">
+        <div class="hero-texto">
+          <span class="hero-kicker">Tienda 2617 · Los Dominicos</span>
+          <h2 class="hero-titulo">Catálogo <span class="grad">Dominicos</span></h2>
+        </div>
+        <button class="hero-buscar" id="heroBuscar" type="button">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <span>Buscar nombre, SKU, UPC o marca</span>
+          <kbd>/</kbd>
+        </button>
+        <div class="hero-stats" id="heroStats"></div>
+      </div>
+
       <div class="estado-refresh" id="estadoRefresh" style="display:none"></div>
+
+      <nav class="grupos-tabs" id="gruposTabs" aria-label="Grupos de categorías"></nav>
       <div class="categorias-grid" id="categoriasGrid"></div>
-      <a class="gext-btn" href="/garantias">
-        <span class="gext-icon">🛡️</span>
-        <span class="gext-texto">
-          <span class="gext-titulo">Garantías extendidas</span>
-          <span class="gext-sub" id="gextSub">Anotá y revisá las ventas del día</span>
-        </span>
-        <span class="gext-flecha">›</span>
-      </a>
-      <a class="gext-btn puestos-btn" href="/puestos">
-        <span class="gext-icon">🗺️</span>
-        <span class="gext-texto">
-          <span class="gext-titulo">Puestos de la semana</span>
-          <span class="gext-sub">Quién está en Línea Blanca, Connect, TV y Computación</span>
-        </span>
-        <span class="gext-flecha">›</span>
-      </a>
-      <a class="gext-btn calc-btn" href="/calculadoras">
-        <span class="gext-icon">🧮</span>
-        <span class="gext-texto">
-          <span class="gext-titulo">Calculadoras</span>
-          <span class="gext-sub">Mandato de 18 meses · cuotas con interés y diferido</span>
-        </span>
-        <span class="gext-flecha">›</span>
-      </a>
+
+      <div class="seccion seccion-herramientas">
+        <div class="seccion-cabeza">
+          <h3 class="seccion-titulo">Herramientas</h3>
+          <span class="seccion-linea"></span>
+        </div>
+        <div class="herramientas-grid">
+          <a class="gext-btn" href="/garantias" style="--tono: var(--c-ambar)">
+            <span class="gext-icon">🛡️</span>
+            <span class="gext-texto">
+              <span class="gext-titulo">Garantías extendidas</span>
+              <span class="gext-sub gext-resumen" id="gextSub">Anota y revisa las ventas del día</span>
+            </span>
+            <span class="gext-flecha">→</span>
+          </a>
+          <a class="gext-btn" href="/puestos" style="--tono: var(--c-violeta)">
+            <span class="gext-icon">🗺️</span>
+            <span class="gext-texto">
+              <span class="gext-titulo">Puestos de la semana</span>
+              <span class="gext-sub">Quién está en cada zona</span>
+            </span>
+            <span class="gext-flecha">→</span>
+          </a>
+          <a class="gext-btn" href="/calculadoras" style="--tono: var(--c-cian)">
+            <span class="gext-icon">🧮</span>
+            <span class="gext-texto">
+              <span class="gext-titulo">Calculadoras</span>
+              <span class="gext-sub">Mandato 18 meses · cuotas y diferido</span>
+            </span>
+            <span class="gext-flecha">→</span>
+          </a>
+        </div>
+      </div>
     </section>
 
     <!-- ── Vista: Productos de una categoría ── -->
     <section id="viewProductos" style="display:none">
 
+      <div class="barra-productos" id="barraProductos">
+        <div class="barra-fila">
+          <label class="buscador-local">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="search" id="filtro" placeholder="Filtrar aquí…" autocomplete="off" />
+          </label>
+          <button type="button" class="btn-filtros" id="btnFiltros">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+            <span class="btn-filtros-txt">Filtros</span>
+            <span class="filtros-n" id="filtrosN" hidden>0</span>
+          </button>
+          <button type="button" class="btn-icono" id="btnAgregarToggle" title="Agregar producto" aria-label="Agregar producto">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </div>
+        <div id="subcats" class="subcats" style="display:none"></div>
+        <div class="barra-info">
+          <span class="resultado-info" id="resultadoInfo"></span>
+          <span class="filtros-activos" id="filtrosActivos"></span>
+        </div>
+      </div>
+
       <div class="add-panel" id="addPanel">
-        <h2>Agregar producto</h2>
         <form id="formAgregar">
-          <input type="text" id="inputSku" placeholder="SKU (ej: 17461845)" required />
+          <input type="text" id="inputSku" placeholder="SKU (ej: 17461845)" inputmode="numeric" required />
           <input type="text" id="inputAlias" placeholder="Alias opcional" />
           <button type="submit" class="btn-primary">Agregar</button>
         </form>
         <p id="msgAgregar" class="msg"></p>
       </div>
-
-      <div class="search-panel">
-        <input type="text" id="filtro" placeholder="🔍 Filtrar por nombre, SKU o alias…" />
-        <select id="filtroMarca">
-          <option value="">Todas las marcas</option>
-        </select>
-      </div>
-      <div id="subcats" class="subcats" style="display:none"></div>
 
       <!-- Grid + ToDo sidebar -->
       <div class="content-row">
@@ -108,6 +151,93 @@
     </section>
 
   </main>
+
+  <!-- Hoja de filtros -->
+  <div class="filtros-overlay" id="filtrosOverlay">
+    <div class="filtros-sheet" role="dialog" aria-label="Filtros">
+      <div class="sheet-asa" aria-hidden="true"></div>
+      <div class="filtros-sheet-cabeza">
+        <span>Filtros</span>
+        <button type="button" class="sheet-cerrar" id="filtrosCerrar" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="filtros-sheet-cuerpo">
+        <div class="filtro-bloque">
+          <span class="filtro-titulo">Marca</span>
+          <select id="filtroMarca"><option value="">Todas las marcas</option></select>
+        </div>
+        <div class="filtro-bloque">
+          <span class="filtro-titulo">Ordenar por</span>
+          <select id="filtroOrden" hidden>
+            <option value="precio-asc">Precio: menor a mayor</option>
+            <option value="precio-desc">Precio: mayor a menor</option>
+            <option value="nombre">Nombre A–Z</option>
+            <option value="stock">Más stock primero</option>
+          </select>
+          <div class="orden-opciones" id="ordenOpciones">
+            <button type="button" data-orden="precio-asc" class="active">Menor precio</button>
+            <button type="button" data-orden="precio-desc">Mayor precio</button>
+            <button type="button" data-orden="nombre">Nombre A–Z</button>
+            <button type="button" data-orden="stock">Más stock</button>
+          </div>
+        </div>
+        <div class="filtro-bloque precio-filtro" id="precioFiltro">
+          <div class="precio-filtro-cabeza">
+            <span class="filtro-titulo">Precio</span>
+            <span class="precio-filtro-valores" id="precioValores"></span>
+            <button type="button" class="precio-reset" id="precioReset" hidden>Quitar</button>
+          </div>
+          <div class="rango-doble" id="rangoDoble">
+            <div class="rango-pista"><div class="rango-relleno" id="rangoRelleno"></div></div>
+            <input type="range" id="precioMin" min="0" max="100" step="1" value="0" aria-label="Precio mínimo" />
+            <input type="range" id="precioMax" min="0" max="100" step="1" value="100" aria-label="Precio máximo" />
+          </div>
+          <div class="precio-rapidos" id="precioRapidos"></div>
+        </div>
+      </div>
+      <div class="filtros-sheet-pie">
+        <button type="button" class="btn-secondary" id="filtrosLimpiar">Limpiar</button>
+        <button type="button" class="btn-primary" id="filtrosVer">Ver productos</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Navegación inferior (celular y tablet) -->
+  <nav class="nav-inferior" id="navInferior" aria-label="Navegación">
+    <button type="button" data-nav="inicio" class="active">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg><span>Inicio</span>
+    </button>
+    <button type="button" data-nav="buscar">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Buscar</span>
+    </button>
+    <button type="button" data-nav="cambios">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Cambios</span>
+      <span class="nav-badge" id="navCambiosN" hidden>0</span>
+    </button>
+    <a href="/garantias" data-nav="garantias">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z"/></svg><span>Garantías</span>
+    </a>
+    <button type="button" data-nav="mas">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>Más</span>
+    </button>
+  </nav>
+
+  <!-- Hoja "Más" -->
+  <div class="filtros-overlay" id="masOverlay">
+    <div class="filtros-sheet" role="dialog" aria-label="Más opciones">
+      <div class="sheet-asa" aria-hidden="true"></div>
+      <div class="filtros-sheet-cabeza">
+        <span>Herramientas</span>
+        <button type="button" class="sheet-cerrar" id="masCerrar" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="mas-lista">
+        <a class="mas-item" href="/garantias" style="--tono: var(--c-ambar)"><span class="mas-ico">🛡️</span><span class="mas-txt"><strong>Garantías extendidas</strong><small class="gext-resumen">Ventas del día y del mes</small></span></a>
+        <a class="mas-item" href="/puestos" style="--tono: var(--c-violeta)"><span class="mas-ico">🗺️</span><span class="mas-txt"><strong>Puestos de la semana</strong><small>Quién está en cada zona</small></span></a>
+        <a class="mas-item" href="/calculadoras" style="--tono: var(--c-cian)"><span class="mas-ico">🧮</span><span class="mas-txt"><strong>Calculadoras</strong><small>Mandato 18 meses · cuotas y diferido</small></span></a>
+        <button type="button" class="mas-item" id="masCupones" style="--tono: var(--c-magenta)"><span class="mas-ico">🎟️</span><span class="mas-txt"><strong>Cupones de descuento</strong><small>Vigentes y agregar a mano</small></span></button>
+        <button type="button" class="mas-item" id="masRefresh" style="--tono: var(--c-menta)"><span class="mas-ico">↻</span><span class="mas-txt"><strong>Actualizar precios</strong><small id="masRefreshSub">De la categoría abierta</small></span></button>
+      </div>
+    </div>
+  </div>
 
   <!-- FAB móvil -->
   <button class="todo-fab" id="todoFab" style="display:none">
@@ -161,11 +291,11 @@
   <div class="search-overlay" id="searchOverlay">
     <div class="search-modal">
       <div class="search-modal-header">
-        <input class="search-modal-input" id="searchInput" type="text" placeholder="Nombre, SKU, marca…" autocomplete="off" />
+        <input class="search-modal-input" id="searchInput" type="text" placeholder="Nombre, SKU, UPC, marca…" autocomplete="off" />
         <button class="search-modal-close" id="searchClose">✕</button>
       </div>
       <div class="search-modal-body" id="searchBody">
-        <p class="search-hint">Escribí al menos 2 caracteres</p>
+        <p class="search-hint">Escribe al menos 2 caracteres</p>
       </div>
     </div>
   </div>

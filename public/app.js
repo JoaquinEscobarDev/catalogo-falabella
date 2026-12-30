@@ -21,7 +21,7 @@ const fmtPesos = n => `$${Number(n).toLocaleString('es-CL')}`;
 // (no son SKUs del catálogo; se leen de /api/connect/planes).
 const CAT_CONNECT = 'Equipos con plan';
 
-// Subcategorías dentro de una categoría. Si el producto tiene una guardada
+// Subcategoría interna, para la comisión de garantía (gext.js). Si el producto tiene una guardada
 // (products.subcategoria) se usa esa; si no, la primera cuyo patrón calza con
 // su nombre (o alias); si ninguna calza, la que no tiene patrón.
 const SUBCATEGORIAS = {
@@ -54,26 +54,20 @@ function subcategoriaDe(s) {
   return (subs.find(x => x.patron && x.patron.test(texto)) || subs.find(x => !x.patron)).nombre;
 }
 
+// Botones dentro de un tipo: el detalle que manda el servidor (Cafeteras,
+// Hervidores…). En DV son los tipos de los productos devueltos.
+const detalleEnVista = s => (categoriaActiva === CAT_DV ? s.tipo : s.detalle) || null;
+
 function renderSubcats(skusCat) {
   const cont = document.getElementById('subcats');
-  const subs = SUBCATEGORIAS[categoriaActiva];
-  if (!subs) { cont.style.display = 'none'; cont.innerHTML = ''; return; }
-  const n = nombre => skusCat.filter(s => subcategoriaDe(s) === nombre).length;
-  const chip = (valor, texto, cuenta) =>
-    `<button type="button" class="subcat-chip${subcatActiva === valor ? ' active' : ''}" data-subcat="${esc(valor)}">${texto} <span class="subcat-n">${cuenta}</span></button>`;
-  let botones;
-  if (subs.dinamica) {
-    // Una por cada subcategoría que tenga productos, en orden alfabético ("Otros" al final).
-    const nombres = [...new Set(skusCat.map(subcategoriaDe))]
-      .sort((a, b) => (a === subs.porDefecto) - (b === subs.porDefecto) || a.localeCompare(b, 'es'));
-    if (subcatActiva && !nombres.includes(subcatActiva)) subcatActiva = '';
-    botones = nombres.map(nombre => chip(nombre, esc(nombre), n(nombre))).join('');
-  } else {
-    // Orden de los botones: la subcategoría por defecto (sin patrón) primero, luego el resto.
-    const orden = [...subs.filter(x => !x.patron), ...subs.filter(x => x.patron)];
-    botones = orden.map(x => chip(x.nombre, `${x.icono} ${esc(x.nombre)}`, n(x.nombre))).join('');
-  }
-  cont.innerHTML = chip('', 'Todos', skusCat.length) + botones;
+  const cuenta = {};
+  for (const s of skusCat) { const d = detalleEnVista(s); if (d) cuenta[d] = (cuenta[d] || 0) + 1; }
+  const nombres = Object.keys(cuenta).sort((a, b) => (a === 'Otros') - (b === 'Otros') || a.localeCompare(b, 'es'));
+  if (subcatActiva && !cuenta[subcatActiva]) subcatActiva = '';
+  if (nombres.length < 2) { cont.style.display = 'none'; cont.innerHTML = ''; return; }
+  const chip = (valor, texto, n) =>
+    `<button type="button" class="subcat-chip${subcatActiva === valor ? ' active' : ''}" data-subcat="${esc(valor)}">${esc(texto)} <span class="subcat-n">${n}</span></button>`;
+  cont.innerHTML = chip('', 'Todos', skusCat.length) + nombres.map(n => chip(n, n, cuenta[n])).join('');
   cont.style.display = 'flex';
   cont.querySelectorAll('.subcat-chip').forEach(b => b.addEventListener('click', () => {
     subcatActiva = b.dataset.subcat;
@@ -81,32 +75,91 @@ function renderSubcats(skusCat) {
   }));
 }
 
-const CATEGORIAS = [
-  { nombre: CAT_CONNECT,          icono: '📶', especial: true, desc: 'Equipos con plan de compañía' },
-  { nombre: 'Computación',        icono: '💻', desc: 'Notebooks, tablets e impresoras' },
-  { nombre: 'Connect',            icono: '📱', desc: 'Celulares liberados' },
-  { nombre: 'Isla',               icono: '📸', desc: 'Cámaras, proyectores y gadgets' },
-  { nombre: 'TV',                 icono: '📺', desc: 'Televisores y barras de sonido' },
-  { nombre: 'Consolas',           icono: '🎮', desc: 'Consolas, juegos y controles' },
-  { nombre: 'Electro y Línea Blanca', icono: '🫧', desc: 'Refrigeración, lavado y cocina' },
-  { nombre: 'Relojes',            icono: '⌚', desc: 'Smartwatch y bandas' },
-  { nombre: 'Audífonos',          icono: '🎧', desc: 'In-ear y true wireless' },
-  { nombre: 'Audífonos Cascos',   icono: '🎵', desc: 'Over-ear y on-ear' },
-  { nombre: 'Parlantes',          icono: '🔊', desc: 'Bluetooth, torres y karaoke' },
-  { nombre: 'Cuidado Personal',   icono: '✨', desc: 'Pelo, afeitado y depilación' },
-  { nombre: 'Clima',              icono: '❄️', desc: 'Calefacción y ventilación' },
-  { nombre: 'Accesorios',         icono: '🔌', desc: 'Cargadores, cables y fundas' },
-  { nombre: 'DV',                 icono: '↩️', desc: 'Devoluciones a precio rebajado' },
-];
+// Lo que se ve en la portada: un cuadro por tipo de producto, en este orden.
+// El tipo de cada SKU lo calcula el servidor (src/utils/tipoProducto.js); uno
+// que no esté en esta lista igual aparece, al final.
+const CAT_DV = 'DV';
+const TIPOS = [
+  ['Teléfonos', '📱', 'cian'],
+  [CAT_CONNECT, '📶', 'cian'],
+  ['Relojes', '⌚', 'cian'],
+  ['Tablets', '📲', 'cian'],
+  ['Computadores', '💻', 'violeta'],
+  ['Impresoras', '🖨️', 'violeta'],
+  ['Tintas y papel', '🖋️', 'violeta'],
+  ['Televisores', '📺', 'magenta'],
+  ['Soundbars', '🎚️', 'magenta'],
+  ['Audífonos', '🎧', 'magenta'],
+  ['Audífonos cascos', '🎵', 'magenta'],
+  ['Parlantes', '🔊', 'magenta'],
+  ['Micrófonos', '🎤', 'magenta'],
+  ['Consolas', '🕹️', 'violeta'],
+  ['Videojuegos', '💿', 'violeta'],
+  ['Controles de juego', '🎮', 'violeta'],
+  ['Refrigeradores', '🧊', 'menta'],
+  ['Congeladores', '❄️', 'menta'],
+  ['Lavadoras y secadoras', '🫧', 'menta'],
+  ['Cocinas', '🍳', 'menta'],
+  ['Electrodomésticos', '☕', 'menta'],
+  ['Aspiradoras', '🧹', 'menta'],
+  ['Planchas de ropa', '👕', 'menta'],
+  ['Ventiladores', '🌀', 'cian'],
+  ['Aires acondicionados', '🌬️', 'cian'],
+  ['Estufas y calefacción', '🔥', 'cian'],
+  ['Afeitadoras y cortapelos', '🪒', 'magenta'],
+  ['Depiladoras', '🌸', 'magenta'],
+  ['Secadores de pelo', '💨', 'magenta'],
+  ['Alisadores y onduladores', '💇', 'magenta'],
+  ['Cepillos de pelo', '🪮', 'magenta'],
+  ['Cuidado facial', '✨', 'magenta'],
+  ['Cables y cargadores', '🔌', 'ambar'],
+  ['Baterías y pilas', '🔋', 'ambar'],
+  ['Memorias y discos', '💾', 'ambar'],
+  ['Mouse', '🖱️', 'ambar'],
+  ['Teclados', '⌨️', 'ambar'],
+  ['Mochilas', '🎒', 'ambar'],
+  ['Fundas y carcasas', '💼', 'ambar'],
+  ['Soportes y bases', '🗜️', 'ambar'],
+  ['Lápices para tablet', '✏️', 'ambar'],
+  ['Cámaras', '📷', 'violeta'],
+  ['Cámaras de seguridad', '📹', 'violeta'],
+  ['Drones', '🚁', 'violeta'],
+  ['Proyectores', '📽️', 'violeta'],
+  ['Streaming y controles', '📡', 'violeta'],
+  ['Casa inteligente', '🏠', 'violeta'],
+  ['Rastreadores', '📍', 'violeta'],
+  ['Scooters', '🛴', 'violeta'],
+  ['Calculadoras', '🧮', 'violeta'],
+  ['Otros', '📦', 'ambar'],
+  [CAT_DV, '↩️', 'ambar'],
+].map(([nombre, icono, tono]) => ({ nombre, icono, tono: `var(--c-${tono})`, especial: nombre === CAT_CONNECT }));
 
-// Cómo se agrupan las categorías en la portada. Cada grupo tiene su tono.
-const GRUPOS_CATEGORIAS = [
-  { nombre: 'Telefonía',            tono: 'var(--c-cian)',    cats: ['Connect', CAT_CONNECT, 'Relojes'] },
-  { nombre: 'Computación y gaming', corto: 'Computación', tono: 'var(--c-violeta)', cats: ['Computación', 'Consolas', 'Isla'] },
-  { nombre: 'Imagen y sonido', corto: 'TV y audio', tono: 'var(--c-magenta)', cats: ['TV', 'Audífonos', 'Audífonos Cascos', 'Parlantes'] },
-  { nombre: 'Hogar y cuidado', corto: 'Hogar', tono: 'var(--c-menta)',   cats: ['Electro y Línea Blanca', 'Clima', 'Cuidado Personal'] },
-  { nombre: 'Otros',                tono: 'var(--c-ambar)',   cats: ['Accesorios', 'DV'] },
-];
+const tipoInfo = nombre => TIPOS.find(t => t.nombre === nombre) || { nombre, icono: '📦', tono: 'var(--c-ambar)' };
+
+// Productos de un tipo. "DV" reúne todas las devoluciones, que además
+// aparecen junto a su tipo (un iPhone DV está en Teléfonos y en DV).
+const skusDe = nombre => skusGuardados.filter(s => (nombre === CAT_DV ? s.categoria === CAT_DV : s.tipo === nombre));
+
+// Categoría interna donde se guarda un SKU de este tipo: la más usada por los
+// productos que ya tiene. De ella dependen los cupones y las comisiones.
+function baseDe(nombre) {
+  if (nombre === CAT_DV) return { categoria: CAT_DV, subcategoria: null };
+  const cuenta = {};
+  for (const s of skusDe(nombre)) {
+    if (s.categoria === CAT_DV) continue;
+    const k = JSON.stringify([s.categoria, s.subcategoria || null]);
+    cuenta[k] = (cuenta[k] || 0) + 1;
+  }
+  const mejor = Object.keys(cuenta).sort((a, b) => cuenta[b] - cuenta[a])[0];
+  const [categoria, subcategoria] = mejor ? JSON.parse(mejor) : ['Accesorios', null];
+  return { categoria, subcategoria };
+}
+
+const tipoDeSku = sku => skusGuardados.find(s => s.sku === sku)?.tipo || 'Otros';
+
+// Categorías internas, para el alcance de los cupones cargados a mano.
+const CATEGORIAS_INTERNAS = ['Computación', 'Connect', 'Isla', 'TV', 'Consolas', 'Electro y Línea Blanca', 'Relojes',
+  'Audífonos', 'Audífonos Cascos', 'Parlantes', 'Cuidado Personal', 'Accesorios', 'DV'];
 
 // ── Estado ──
 let categoriaActiva = null;
@@ -217,67 +270,25 @@ async function cargarTodo() {
 // ══════════════════════════════════════════
 
 function contarCategoria(c) {
-  return c.especial
-    ? (connectDatos?.ofertas?.length ?? 0)
-    : skusGuardados.filter(s => s.categoria === c.nombre).length;
+  return c.especial ? (connectDatos?.ofertas?.length ?? 0) : skusDe(c.nombre).length;
 }
 
-// Pestañas de grupo en la portada: '' = todos los grupos.
-let grupoActivo = '';
-
-function renderGruposTabs(grupos) {
-  const cont = document.getElementById('gruposTabs');
-  const tab = (valor, txt, n, tono) => `
-    <button type="button" class="grupo-tab${grupoActivo === valor ? ' active' : ''}" data-grupo="${esc(valor)}" style="--tono:${tono}">
-      ${esc(txt)}<span class="subcat-n">${n}</span>
-    </button>`;
-  const totalDe = g => g.cats.reduce((t, n) => t + contarCategoria(CATEGORIAS.find(c => c.nombre === n) || {}), 0);
-  cont.innerHTML = tab('', 'Todo', skusGuardados.length, 'var(--c-cian)')
-    + grupos.map(g => tab(g.nombre, g.corto || g.nombre, totalDe(g), g.tono)).join('');
-  cont.querySelectorAll('.grupo-tab').forEach(b => b.addEventListener('click', () => {
-    grupoActivo = b.dataset.grupo;
-    renderCategorias();
-    const activa = document.querySelector('.grupo-tab.active');
-    activa?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-  }));
+// Solo los tipos que tienen productos.
+function tiposVisibles() {
+  const conocidos = new Set(TIPOS.map(t => t.nombre));
+  const nuevos = [...new Set(skusGuardados.map(s => s.tipo))].filter(t => t && !conocidos.has(t)).map(tipoInfo);
+  return [...TIPOS, ...nuevos].map(t => ({ ...t, n: contarCategoria(t) })).filter(t => t.n > 0);
 }
 
 function renderCategorias() {
-  let i = 0;
-  // Las categorías que no estén en ningún grupo van a "Otros".
-  const agrupadas = new Set(GRUPOS_CATEGORIAS.flatMap(g => g.cats));
-  const grupos = GRUPOS_CATEGORIAS.map(g => ({
-    ...g,
-    cats: g.nombre === 'Otros' ? [...g.cats, ...CATEGORIAS.filter(c => !agrupadas.has(c.nombre)).map(c => c.nombre)] : g.cats,
-  }));
-  renderGruposTabs(grupos);
-  categoriasGrid.innerHTML = grupos.filter(g => !grupoActivo || g.nombre === grupoActivo).map(g => {
-    const cats = g.cats.map(n => CATEGORIAS.find(c => c.nombre === n)).filter(Boolean);
-    if (!cats.length) return '';
-    const total = cats.reduce((t, c) => t + contarCategoria(c), 0);
-    const tiles = cats.map(c => {
-      const count = contarCategoria(c);
-      return `
-        <button type="button" class="categoria-card" data-cat="${esc(c.nombre)}" style="--i:${i++}">
-          <span class="categoria-fila">
-            <span class="categoria-icon">${c.icono}</span>
-            <span class="categoria-count ${count === 0 ? 'empty' : ''}">${count}</span>
-          </span>
-          <span class="categoria-nombre">${esc(c.nombre)}</span>
-          <span class="categoria-desc">${esc(c.desc || '')}</span>
-        </button>`;
-    }).join('');
-    return `
-      <section class="seccion" style="--tono:${g.tono}">
-        <div class="seccion-cabeza">
-          <h3 class="seccion-titulo">${esc(g.nombre)}</h3>
-          <span class="seccion-linea"></span>
-          <span class="seccion-total">${total} productos</span>
-        </div>
-        <div class="seccion-grid">${tiles}</div>
-      </section>`;
-  }).join('');
-
+  categoriasGrid.innerHTML = tiposVisibles().map((t, i) => `
+    <button type="button" class="categoria-card" data-cat="${esc(t.nombre)}" style="--tono:${t.tono};--i:${Math.min(i, 16)}">
+      <span class="categoria-icon">${t.icono}</span>
+      <span class="categoria-info">
+        <span class="categoria-nombre">${esc(t.nombre)}</span>
+        <span class="categoria-count">${t.n}</span>
+      </span>
+    </button>`).join('');
   categoriasGrid.querySelectorAll('.categoria-card').forEach(card => {
     card.addEventListener('click', () => abrirCategoria(card.dataset.cat));
   });
@@ -288,10 +299,10 @@ function renderCategorias() {
 function renderHeroStats() {
   const el = document.getElementById('heroStats');
   if (!el) return;
-  const conProductos = CATEGORIAS.filter(c => !c.especial && contarCategoria(c) > 0).length;
+  const conProductos = tiposVisibles().length;
   const stat = (n, txt) => `<div class="hero-stat"><span class="hero-stat-n" data-n="${n}">${n.toLocaleString('es-CL')}</span><span class="hero-stat-txt">${txt}</span></div>`;
   el.innerHTML = stat(skusGuardados.length, 'productos')
-    + stat(conProductos, 'categorías')
+    + stat(conProductos, 'tipos')
     + stat(todoItems.length, 'cambios');
 }
 
@@ -314,7 +325,7 @@ async function mostrarVistaProductos(nombre) {
   btnBack.style.display        = 'inline-grid';
   document.body.classList.add('en-categoria');
   headerActions.style.display  = 'flex';
-  const cat = CATEGORIAS.find(c => c.nombre === nombre);
+  const cat = tipoInfo(nombre);
   headerTitle.innerHTML = `<span class="titulo-icono">${cat.icono}</span>${esc(nombre)}`;
   filtroInput.value = '';
   filtroMarca.value = '';
@@ -328,6 +339,7 @@ async function mostrarVistaProductos(nombre) {
   const esConnect = nombre === CAT_CONNECT;
   document.getElementById('addPanel').classList.remove('abierto');
   document.getElementById('btnAgregarToggle').hidden = esConnect;
+  btnRefreshMini.hidden = esConnect;
   document.getElementById('filtroOrden').value = 'precio-asc';
   marcarOrden();
   window.scrollTo(0, 0);
@@ -343,14 +355,14 @@ async function mostrarVistaProductos(nombre) {
   }
   renderGrid();
 
-  const skusCat = skusGuardados.filter(s => s.categoria === nombre);
+  const skusCat = skusDe(nombre);
 
   // Un solo request trae precio + stock cacheados de toda la categoría,
   // en vez de 2 por producto. Lo que no tenga caché todavía (poco común)
   // se carga individual como antes.
   let datos = [];
   try {
-    const r = await fetch(`/api/categoria/${encodeURIComponent(nombre)}`);
+    const r = await fetch(`/api/tipo/${encodeURIComponent(nombre)}`);
     datos = await r.json();
   } catch { /* sigue con la carga individual de fallback */ }
 
@@ -412,9 +424,9 @@ document.getElementById('btnFiltros').addEventListener('click', () => filtrosOve
 document.getElementById('filtrosCerrar').addEventListener('click', () => cerrarHoja(filtrosOverlay));
 document.getElementById('filtrosVer').addEventListener('click', () => cerrarHoja(filtrosOverlay));
 document.getElementById('filtrosLimpiar').addEventListener('click', limpiarFiltros);
-[filtrosOverlay, document.getElementById('masOverlay')].forEach(o => o.addEventListener('click', e => { if (e.target === o) cerrarHoja(o); }));
+filtrosOverlay.addEventListener('click', e => { if (e.target === filtrosOverlay) cerrarHoja(filtrosOverlay); });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { cerrarHoja(filtrosOverlay); cerrarHoja(document.getElementById('masOverlay')); }
+  if (e.key === 'Escape') { cerrarHoja(filtrosOverlay); cerrarHoja(document.getElementById('estadoOverlay')); }
 });
 
 function limpiarFiltros() {
@@ -457,22 +469,28 @@ document.getElementById('btnAgregarToggle').addEventListener('click', () => {
 function marcarNav(clave) {
   document.querySelectorAll('#navInferior [data-nav]').forEach(b => b.classList.toggle('active', b.dataset.nav === clave));
 }
-document.querySelector('[data-nav="inicio"]').addEventListener('click', () => {
+// La barra sigue visible con una ventana abierta: tocarla la cierra primero.
+const cerrarVentanas = () => document.querySelectorAll('[class*="-overlay"].open').forEach(cerrarHoja);
+document.querySelector('[data-nav="inicio"]').addEventListener('click', e => {
+  e.preventDefault();
+  cerrarVentanas();
   if (categoriaActiva) history.back();
   else window.scrollTo({ top: 0, behavior: 'smooth' });
 });
-document.querySelector('[data-nav="buscar"]').addEventListener('click', () => btnSearchGlobal?.click());
-document.querySelector('[data-nav="cambios"]').addEventListener('click', () => todoOverlay.classList.add('open'));
-const masOverlay = document.getElementById('masOverlay');
-document.querySelector('[data-nav="mas"]').addEventListener('click', () => {
-  const hayCat = categoriaActiva && categoriaActiva !== CAT_CONNECT;
-  document.getElementById('masRefresh').style.display = hayCat ? '' : 'none';
-  document.getElementById('masRefreshSub').textContent = hayCat ? `De ${categoriaActiva}` : '';
-  masOverlay.classList.add('open');
+document.querySelector('[data-nav="buscar"]').addEventListener('click', e => {
+  e.preventDefault();
+  cerrarVentanas();
+  btnSearchGlobal?.click();
 });
-document.getElementById('masCerrar').addEventListener('click', () => cerrarHoja(masOverlay));
-document.getElementById('masCupones').addEventListener('click', () => { cerrarHoja(masOverlay); btnCupones.click(); });
-document.getElementById('masRefresh').addEventListener('click', () => { cerrarHoja(masOverlay); btnRefreshAll.click(); });
+document.getElementById('btnCambios').addEventListener('click', () => todoOverlay.classList.add('open'));
+
+// "Actualizar precios" junto al conteo (celular y tablet): muestra el mismo avance.
+const btnRefreshMini = document.getElementById('btnRefreshMini');
+btnRefreshMini.addEventListener('click', () => btnRefreshAll.click());
+new MutationObserver(() => {
+  btnRefreshMini.textContent = btnRefreshAll.textContent.replace(' precios', '');
+  btnRefreshMini.disabled = btnRefreshAll.disabled;
+}).observe(btnRefreshAll, { childList: true, attributes: true, attributeFilter: ['disabled'] });
 
 // Re-render pedido por el usuario (filtros): la grilla hace un fundido corto.
 // Los re-render automáticos (cada 20 s) no animan para no parpadear.
@@ -612,16 +630,19 @@ function renderResultadoInfo(n, total, precios) {
 async function agregarSku(sku, alias) {
   if (!sku || !categoriaActiva) return false;
   mostrarMsg('Agregando…', '');
+  const base = baseDe(categoriaActiva);
+  const tipoElegido = categoriaActiva === CAT_DV ? null : categoriaActiva;
   const r = await fetch('/api/skus', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    // Con un botón de subcategoría elegido (ej. Tablets), el SKU queda ahí.
-    body: JSON.stringify({ sku, alias, categoria: categoriaActiva, subcategoria: subcatActiva && subcatActiva !== 'Otros' ? subcatActiva : null }),
+    // Queda en el tipo que está abierto (los DV toman el suyo por el nombre).
+    body: JSON.stringify({ sku, alias, ...base, tipo: tipoElegido }),
   });
   const data = await r.json();
   if (!r.ok) { mostrarMsg(data.error || 'Error al agregar', 'err'); return false; }
-  mostrarMsg(subcatActiva && subcatActiva !== 'Otros' ? `SKU agregado a ${subcatActiva} ✓` : 'SKU agregado ✓', 'ok');
-  skusGuardados.unshift({ sku, alias: alias || null, categoria: categoriaActiva, subcategoria: subcatActiva && subcatActiva !== 'Otros' ? subcatActiva : null });
+  mostrarMsg('SKU agregado ✓', 'ok');
+  subcatActiva = '';
+  skusGuardados.unshift({ sku, alias: alias || null, ...base, tipo: tipoElegido || 'Otros', detalle: null });
   renderGrid();
   await Promise.all([cargarProducto(sku), cargarStock(sku)]);
   return true;
@@ -661,7 +682,7 @@ async function cargarProducto(sku, force = false) {
 async function recargarCategoria(nombre) {
   let datos;
   try {
-    const r = await fetch(`/api/categoria/${encodeURIComponent(nombre)}`);
+    const r = await fetch(`/api/tipo/${encodeURIComponent(nombre)}`);
     datos = await r.json();
   } catch { return; }
   if (!Array.isArray(datos)) return;
@@ -687,7 +708,7 @@ btnRefreshAll.addEventListener('click', async () => {
     const r = await fetch('/api/solicitar-refresh', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ categoria: categoriaActiva }),
+      body: JSON.stringify({ categoria: baseDe(categoriaActiva).categoria, tipo: categoriaActiva }),
     });
     const data = await r.json();
     if (!r.ok) throw new Error(data.error || 'Error al solicitar');
@@ -767,7 +788,7 @@ function renderGrid() {
   if (!categoriaActiva) return;
   if (categoriaActiva === CAT_CONNECT) { renderSubcats([]); renderGridConnect(); return; }
   const palabras = normalizarTexto(filtroInput.value).trim().split(/\s+/).filter(Boolean);
-  const skusCat  = skusGuardados.filter(s => s.categoria === categoriaActiva);
+  const skusCat  = skusDe(categoriaActiva);
   renderSubcats(skusCat);
   actualizarFiltroMarca(skusCat);
   const marcaSeleccionada = filtroMarca.value;
@@ -775,7 +796,7 @@ function renderGrid() {
   actualizarFiltroPrecio(skusCat.map(precioDe));
   const lista = ordenar(skusCat.filter(s => {
     const prod = productosCache[s.sku];
-    if (subcatActiva && subcategoriaDe(s) !== subcatActiva) return false;
+    if (subcatActiva && detalleEnVista(s) !== subcatActiva) return false;
     if (marcaSeleccionada && prod?.marca !== marcaSeleccionada) return false;
     if (prod !== undefined && !pasaPrecio(precioDe(s))) return false;
     if (!palabras.length) return true;
@@ -1119,7 +1140,7 @@ function renderTodo() {
 
   const grupos = {};
   for (const item of todoItems) {
-    const categoria = skusGuardados.find(s => s.sku === item.sku)?.categoria || 'Sin categoría';
+    const categoria = skusGuardados.find(s => s.sku === item.sku)?.tipo || 'Otros';
     (grupos[categoria] ||= []).push(item);
   }
 
@@ -1177,6 +1198,7 @@ function actualizarFab() {
   const navN = document.getElementById('navCambiosN');
   navN.textContent = todoItems.length;
   navN.hidden = !todoItems.length;
+  document.getElementById('btnCambios').hidden = !todoItems.length;
   if (categoriaActiva) todoFab.style.display = 'flex';
   todoFab.classList.toggle('has-items', todoItems.length > 0);
 }
@@ -1317,7 +1339,7 @@ async function buscarProductos(q) {
     // Insertar badge de categoría antes del nombre
     return cardHtml.replace(
       '<span class="card-nombre"',
-      `<span class="search-result-cat" style="margin-bottom:4px">${p.categoria || ''}</span><span class="card-nombre"`
+      `<span class="search-result-cat" style="margin-bottom:4px">${esc(tipoDeSku(p.sku))}</span><span class="card-nombre"`
     );
   }).join('');
 
@@ -1340,7 +1362,7 @@ async function buscarProductos(q) {
 
   // Click en cualquier parte de la card (excepto botones/links) → ir a categoría
   searchBody.querySelectorAll('.card').forEach((el, i) => {
-    const cat = resultados[i]?.categoria;
+    const cat = tipoDeSku(resultados[i]?.sku);
     el.style.cursor = 'pointer';
     el.addEventListener('click', e => {
       if (e.target.closest('.btn-cambiar') || e.target.closest('.card-link') || e.target.closest('.btn-cuotas') || e.target.closest('.btn-simular') || e.target.closest('.card-cupon-click')) return;
@@ -1616,10 +1638,14 @@ document.addEventListener('keydown', e => {
 
 
 // ══════════════════════════════════════════
-// ESTADO DEL REFRESH AUTOMÁTICO (portada)
+// ESTADO DEL REFRESH AUTOMÁTICO (botón ↻ del encabezado)
 // ══════════════════════════════════════════
 
 const estadoRefreshEl = document.getElementById('estadoRefresh');
+const estadoOverlay = document.getElementById('estadoOverlay');
+document.getElementById('btnEstado').addEventListener('click', () => { estadoOverlay.classList.add('open'); cargarEstadoRefresh(); });
+document.getElementById('estadoCerrar').addEventListener('click', () => cerrarHoja(estadoOverlay));
+estadoOverlay.addEventListener('click', e => { if (e.target === estadoOverlay) cerrarHoja(estadoOverlay); });
 let estadoRefreshTimer = null;
 
 async function cargarEstadoRefresh() {
@@ -1682,6 +1708,9 @@ function renderEstadoRefresh(e) {
   estadoRefreshEl.className = `estado-refresh ${clase}`;
   estadoRefreshEl.innerHTML = `<span>${texto}</span>${boton}`;
   estadoRefreshEl.style.display = 'flex';
+  // En el encabezado solo se avisa si está corriendo o si hubo un problema.
+  document.getElementById('btnEstado').classList.toggle('girando', clase === 'estado-corriendo');
+  document.getElementById('estadoPunto').hidden = clase !== 'estado-alerta';
 
   const btn = document.getElementById('btnRefreshTotal');
   if (btn) btn.addEventListener('click', async () => {
@@ -1709,7 +1738,7 @@ if (btnCupones && cuponesOverlay && cuponesLista && formCupon) {
   const $ = id => document.getElementById(id);
   const msgCupon = $('msgCupon');
 
-  $('cuponAlcanceCategoria').innerHTML = CATEGORIAS.map(c => `<option value="${c.nombre}">${c.icono} ${c.nombre}</option>`).join('');
+  $('cuponAlcanceCategoria').innerHTML = CATEGORIAS_INTERNAS.map(c => `<option value="${c}">${c}</option>`).join('');
 
   function actualizarCamposCupon() {
     const alcance = $('cuponAlcance').value;
@@ -2649,6 +2678,12 @@ async function cargarResumenGarantias() {
   });
 
   if (reducido) return;
+
+  // Desde otra página, "Buscar" llega como /?buscar=1.
+  if (new URLSearchParams(location.search).has('buscar')) {
+    history.replaceState(null, '', '/');
+    btnSearchGlobal?.click();
+  }
 
   // Onda al presionar botones.
   document.addEventListener('pointerdown', e => {

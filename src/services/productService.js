@@ -9,14 +9,14 @@ async function listAll() {
   return productsRepository.findAll();
 }
 
-async function create(sku, alias, categoria, subcategoria) {
+async function create(sku, alias, categoria, subcategoria, tipo) {
   if (await productsRepository.existsBySku(sku)) {
     const err = new Error('El SKU ya existe');
     err.status = 409;
     throw err;
   }
   const categoryId = await categoriesRepository.findOrCreateIdByName(categoria);
-  await productsRepository.insert(sku, alias, categoryId, subcategoria);
+  await productsRepository.insert(sku, alias, categoryId, subcategoria, tipo);
 }
 
 async function remove(sku) {
@@ -32,6 +32,11 @@ async function findByCategory(nombreCategoria) {
     ...i,
     producto: couponService.decorar(i.producto, i.sku, nombreCategoria, cupones),
   }));
+}
+
+async function findByTipo(tipo) {
+  const [items, cupones] = await Promise.all([productsRepository.findByTipo(tipo), couponService.vigentes()]);
+  return items.map(i => ({ ...i, producto: couponService.decorar(i.producto, i.sku, i.categoria, cupones) }));
 }
 
 // Agrega los cupones aplicables (con precio final calculado) a un producto.
@@ -125,4 +130,4 @@ async function setUpc(sku, upc) {
   await productsRepository.setUpc(sku, upc);
 }
 
-module.exports = { listAll, create, remove, findByCategory, getProducto, refreshSku, search, setUpc };
+module.exports = { listAll, create, remove, findByCategory, findByTipo, getProducto, refreshSku, search, setUpc };

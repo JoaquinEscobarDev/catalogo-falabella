@@ -22,9 +22,9 @@ async function enCurso() {
 // "Actualizar precios" deja la solicitud en la base y despierta al worker
 // (src/jobs/refreshWorker.js), que la procesa en segundo plano. La web
 // consulta el estado hasta que termina.
-async function solicitar(categoria) {
+async function solicitar(categoria, tipo) {
   const categoryId = await categoriesRepository.findOrCreateIdByName(categoria);
-  const id = await refreshRequestsRepository.create(categoryId);
+  const id = await refreshRequestsRepository.create(categoryId, tipo);
   worker.despertar();
   return id;
 }

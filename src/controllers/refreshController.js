@@ -4,9 +4,9 @@ const scraperService = require('../services/scraperService');
 const productsRepository = require('../repositories/productsRepository');
 
 const solicitar = asyncHandler(async (req, res) => {
-  const { categoria } = req.body;
+  const { categoria, tipo } = req.body;
   if (!categoria) return res.status(400).json({ error: 'Falta la categoría' });
-  const id = await refreshService.solicitar(categoria);
+  const id = await refreshService.solicitar(categoria, tipo);
   res.json({ ok: true, id });
 });
 

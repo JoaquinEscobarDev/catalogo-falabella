@@ -184,12 +184,15 @@ async function refreshTotal({ tipo = 'diario', limpiar = false, fetchFn, log = (
 async function procesarSolicitudesPendientes({ fetchFn, log = () => {}, enVivo = true, reporte } = {}) {
   const solicitudes = await refreshRequestsRepository.findPending();
 
-  for (const { id, categoria } of solicitudes) {
+  for (const { id, tipo, categoria: nombreCategoria } of solicitudes) {
+    const categoria = tipo || nombreCategoria; // lo que se muestra en la web
     log(`[${ahora()}] Procesando solicitud #${id} (${categoria})...`);
     // Se marca como tomada antes de empezar, para que otro proceso no la repita.
     await refreshRequestsRepository.markProcessed(id);
 
-    const skus = await productsRepository.findSkusByCategoryName(categoria);
+    const skus = tipo
+      ? await productsRepository.findSkusByTipo(tipo)
+      : await productsRepository.findSkusByCategoryName(nombreCategoria);
     const runId = await refreshRunsRepository.start('categoria', categoria, skus.length, env.workerOrigen);
     enCurso = { tipo: 'categoria', detalle: categoria, solicitudId: id, total: skus.length, hechos: 0, ok: 0, fail: 0 };
 

@@ -207,15 +207,11 @@
     </div>
   </div>
 
-  <!-- Hoja de actualización de precios -->
-  <div class="filtros-overlay" id="estadoOverlay">
-    <div class="filtros-sheet" role="dialog" aria-label="Actualización de precios">
-      <div class="sheet-asa" aria-hidden="true"></div>
-      <div class="filtros-sheet-cabeza">
-        <span>Precios y stock</span>
-        <button type="button" class="sheet-cerrar" id="estadoCerrar" aria-label="Cerrar">✕</button>
-      </div>
-      <div class="estado-refresh" id="estadoRefresh" style="display:none"></div>
+  <!-- Ventana "Actualizar precios": confirma, muestra el avance y el resultado -->
+  <div class="filtros-overlay act-overlay" id="actOverlay">
+    <div class="act-ventana" role="dialog" aria-modal="true" aria-labelledby="actTitulo">
+      <button type="button" class="sheet-cerrar" id="actCerrar" aria-label="Cerrar">✕</button>
+      <div class="act-cuerpo" id="actCuerpo"></div>
     </div>
   </div>
 

@@ -30,7 +30,7 @@ async function findAll() {
   `);
   return rows.map(({ nombre, ...r }) => {
     const tipo = tipoDe({ ...r, nombre });
-    return { ...r, tipo, detalle: detalleDe(tipo, { nombre, alias: r.alias }) };
+    return { ...r, tipo, detalle: detalleDe(tipo, { ...r, nombre }) };
   });
 }
 

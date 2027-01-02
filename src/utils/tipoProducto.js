@@ -75,7 +75,7 @@ const POR_CATEGORIA = {
   'Connect': 'Teléfonos', 'Relojes': 'Relojes', 'Computación': 'Computadores', 'TV': 'Televisores',
   'Audífonos': 'Audífonos', 'Audífonos Cascos': 'Audífonos cascos', 'Parlantes': 'Parlantes',
   'Consolas': 'Videojuegos', 'Electro y Línea Blanca': 'Electrodomésticos',
-  'Clima': 'Ventiladores', 'Cuidado Personal': 'Afeitadoras y cortapelos',
+  'Clima': 'Ventiladores', 'Cuidado Personal': 'Afeitadoras y cortapelos', 'Perfumes': 'Perfumes',
 };
 
 // Reglas que solo tienen sentido dentro de una categoría.
@@ -111,7 +111,7 @@ const ORIGEN_DV = { Audio: 'Audífonos' };
 
 function porNombre(categoria, texto) {
   // En estas la categoría ya define el tipo (un "Kit Honor + mouse" es un teléfono).
-  if (['Connect', 'Relojes', 'Audífonos', 'Audífonos Cascos', 'Parlantes'].includes(categoria)) return null;
+  if (['Connect', 'Relojes', 'Audífonos', 'Audífonos Cascos', 'Parlantes', 'Perfumes'].includes(categoria)) return null;
   if (!texto) return null;
   const buscar = reglas => (reglas || []).find(([, re]) => re.test(texto))?.[0];
   if (categoria === 'Computación') return buscar(EN_CATEGORIA[categoria]) && !/^(impresora|multifuncional)/.test(texto)
@@ -158,7 +158,23 @@ const DETALLES = {
   'Memorias y discos': [['Pendrives', /pendrive/], ['Tarjetas SD', /micro ?sd|memoria (kings|micro)|sd canv/], ['Discos', /./]],
   'Baterías y pilas': [['Pilas', /pilas/], ['Baterías portátiles', /./]],
 };
-function detalleDe(tipo, { nombre, alias }) {
+
+// Cuadros dentro de Perfumes. Manda la subcategoría con que se cargó; si no
+// tiene, el nombre. Los devueltos van siempre a su propio cuadro.
+const PERFUMES = [
+  ['Sets', /\bsets?\b|estuche|cofre|\bpack\b/],
+  ['Niños', /\bnin[oa]s?\b|infantil|\bkids?\b|\bbebes?\b/],
+  ['Unisex', /unisex/],
+  ['Mujer', /mujer|\bwom[ae]n\b|femme|\bher\b|femenin|\bdama/],
+  ['Hombre', /hombre|\bm[ae]n\b|homme|\bhim\b|masculin|\bvaron/],
+];
+function detallePerfume({ categoria, subcategoria, texto }) {
+  if (categoria === 'DV') return 'DV';
+  return subcategoria || PERFUMES.find(([, re]) => re.test(texto))?.[0] || 'Otros';
+}
+
+function detalleDe(tipo, { nombre, alias, categoria, subcategoria }) {
+  if (tipo === 'Perfumes') return detallePerfume({ categoria, subcategoria, texto: sinTildes(nombre || alias) });
   const reglas = DETALLES[tipo];
   if (!reglas) return null;
   const texto = sinTildes(nombre || alias).trim();

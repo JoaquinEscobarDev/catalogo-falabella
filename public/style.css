@@ -1747,6 +1747,9 @@ header h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space
   background: var(--surface-2); border: 1px solid var(--borde-fuerte); color: var(--texto); font-weight: 600; font-size: .875rem; cursor: pointer; }
 .btn-icono { padding: 0; }
 .filtros-n { display: grid; place-items: center; min-width: 20px; height: 20px; border-radius: 8px; background: var(--c-cian); color: #04161a; font-size: .75rem; font-weight: 700; }
+/* Tipo que se abre en cuadros (Perfumes): sin filtros ni barra de resultados */
+.grid > .categorias-grid { grid-column: 1 / -1; }
+.en-cuadros :is(.btn-filtros, .barra-info, .todo-sidebar, #btnRefreshAll) { display: none !important; }
 .subcats { display: flex; flex-wrap: nowrap; gap: 8px; margin: 0 -16px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
 .barra-info { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; min-height: 24px; font-size: .8125rem; color: var(--texto-suave); }
 .barra-info strong { color: var(--texto); }

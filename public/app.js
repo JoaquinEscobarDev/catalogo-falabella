@@ -106,6 +106,7 @@ const TIPOS = [
   ['Ventiladores', '🌀', 'cian'],
   ['Aires acondicionados', '🌬️', 'cian'],
   ['Estufas y calefacción', '🔥', 'cian'],
+  ['Perfumes', '🧴', 'magenta'],
   ['Afeitadoras y cortapelos', '🪒', 'magenta'],
   ['Depiladoras', '🌸', 'magenta'],
   ['Secadores de pelo', '💨', 'magenta'],
@@ -134,6 +135,30 @@ const TIPOS = [
   [CAT_DV, '↩️', 'ambar'],
 ].map(([nombre, icono, tono]) => ({ nombre, icono, tono: `var(--c-${tono})`, especial: nombre === CAT_CONNECT }));
 
+// Tipos que por dentro se abren en cuadros en vez de ir directo a la lista.
+// Cada producto trae su cuadro en `detalle`. Mientras el tipo está vacío se
+// muestran todos; después, solo los que tienen productos (y los nuevos que
+// aparezcan al cargar).
+const SECCION_TODOS = 'Ver todos';
+const CUADROS = {
+  'Perfumes': [
+    ['Mujer', '🌷'], ['Hombre', '👔'], ['Unisex', '✨'], ['Niños', '🧸'], ['Sets', '🎁'], [CAT_DV, '↩️'],
+  ],
+};
+const iconoSeccion = (tipo, seccion) => CUADROS[tipo]?.find(([n]) => n === seccion)?.[1] || tipoInfo(tipo).icono;
+
+function seccionesDe(tipo) {
+  const cuenta = {};
+  for (const s of skusDe(tipo)) { const d = s.detalle || 'Otros'; cuenta[d] = (cuenta[d] || 0) + 1; }
+  const fijas = CUADROS[tipo].map(([n]) => n);
+  const total = skusDe(tipo).length;
+  if (!total) return fijas.map(nombre => ({ nombre, n: 0 }));
+  // Las nuevas van antes de DV; "Otros", al final.
+  const nuevas = Object.keys(cuenta).filter(n => !fijas.includes(n)).sort((a, b) => (a === 'Otros') - (b === 'Otros') || a.localeCompare(b, 'es'));
+  const orden = [...fijas.filter(n => n !== CAT_DV), ...nuevas, CAT_DV].filter(n => cuenta[n]);
+  return [{ nombre: SECCION_TODOS, n: total }, ...orden.map(nombre => ({ nombre, n: cuenta[nombre] }))];
+}
+
 const tipoInfo = nombre => TIPOS.find(t => t.nombre === nombre) || { nombre, icono: '📦', tono: 'var(--c-ambar)' };
 
 // Productos de un tipo. "DV" reúne todas las devoluciones, que además
@@ -145,6 +170,10 @@ const skusDe = nombre => skusGuardados.filter(s => (nombre === CAT_DV ? s.catego
 // productos que ya tiene. De ella dependen los cupones y las comisiones.
 function baseDe(nombre) {
   if (nombre === CAT_DV) return { categoria: CAT_DV, subcategoria: null };
+  if (CUADROS[nombre]) {
+    if (seccionActiva === CAT_DV) return { categoria: CAT_DV, subcategoria: nombre };
+    return { categoria: nombre, subcategoria: [null, SECCION_TODOS, 'Otros'].includes(seccionActiva) ? null : seccionActiva };
+  }
   const cuenta = {};
   for (const s of skusDe(nombre)) {
     if (s.categoria === CAT_DV) continue;
@@ -160,10 +189,11 @@ const tipoDeSku = sku => skusGuardados.find(s => s.sku === sku)?.tipo || 'Otros'
 
 // Categorías internas, para el alcance de los cupones cargados a mano.
 const CATEGORIAS_INTERNAS = ['Computación', 'Connect', 'Isla', 'TV', 'Consolas', 'Electro y Línea Blanca', 'Relojes',
-  'Audífonos', 'Audífonos Cascos', 'Parlantes', 'Cuidado Personal', 'Accesorios', 'DV'];
+  'Audífonos', 'Audífonos Cascos', 'Parlantes', 'Cuidado Personal', 'Perfumes', 'Accesorios', 'DV'];
 
 // ── Estado ──
 let categoriaActiva = null;
+let seccionActiva   = null; // cuadro abierto dentro de un tipo con cuadros (Perfumes → Mujer)
 let skusGuardados   = [];
 let productosCache  = {};
 let stockCache      = {};
@@ -278,18 +308,31 @@ function contarCategoria(c) {
 function tiposVisibles() {
   const conocidos = new Set(TIPOS.map(t => t.nombre));
   const nuevos = [...new Set(skusGuardados.map(s => s.tipo))].filter(t => t && !conocidos.has(t)).map(tipoInfo);
-  return [...TIPOS, ...nuevos].map(t => ({ ...t, n: contarCategoria(t) })).filter(t => t.n > 0);
+  return [...TIPOS, ...nuevos].map(t => ({ ...t, n: contarCategoria(t) })).filter(t => t.n > 0 || CUADROS[t.nombre]);
 }
 
-function renderCategorias() {
-  categoriasGrid.innerHTML = tiposVisibles().map((t, i) => `
+const cuadro = (t, i) => `
     <button type="button" class="categoria-card" data-cat="${esc(t.nombre)}" style="--tono:${t.tono};--i:${Math.min(i, 16)}">
       <span class="categoria-icon">${t.icono}</span>
       <span class="categoria-info">
         <span class="categoria-nombre">${esc(t.nombre)}</span>
         <span class="categoria-count">${t.n}</span>
       </span>
-    </button>`).join('');
+    </button>`;
+
+// Cuadros de un tipo (Perfumes: Mujer, Hombre…) en el lugar de la lista.
+function renderCuadros() {
+  const { tono } = tipoInfo(categoriaActiva);
+  const html = `<div class="categorias-grid">${seccionesDe(categoriaActiva)
+    .map((s, i) => cuadro({ ...s, tono, icono: iconoSeccion(categoriaActiva, s.nombre) }, i)).join('')}</div>`;
+  if (grid.dataset.cuadros === html) return; // sin cambios: no repetir la animación
+  grid.dataset.cuadros = html;
+  grid.innerHTML = html;
+  grid.querySelectorAll('.categoria-card').forEach(c => c.addEventListener('click', () => abrirCategoria(categoriaActiva, c.dataset.cat)));
+}
+
+function renderCategorias() {
+  categoriasGrid.innerHTML = tiposVisibles().map(cuadro).join('');
   categoriasGrid.querySelectorAll('.categoria-card').forEach(card => {
     card.addEventListener('click', () => abrirCategoria(card.dataset.cat));
   });
@@ -311,13 +354,15 @@ function renderHeroStats() {
 // retroceder en el historial. Quien efectivamente cambia la vista es el
 // listener de popstate, así ambos caminos quedan sincronizados y el botón
 // atrás del navegador ya no saca de la página, solo vuelve a categorías.
-function abrirCategoria(nombre) {
-  history.pushState({ categoria: nombre }, '');
-  mostrarVistaProductos(nombre);
+function abrirCategoria(nombre, seccion = null) {
+  // `nivel` = cuántos pasos hay hasta la portada, para que "Inicio" vuelva directo.
+  history.pushState({ categoria: nombre, seccion, nivel: (history.state?.nivel || 0) + 1 }, '');
+  mostrarVistaProductos(nombre, seccion);
 }
 
-async function mostrarVistaProductos(nombre) {
+async function mostrarVistaProductos(nombre, seccion = null) {
   categoriaActiva = nombre;
+  seccionActiva = CUADROS[nombre] ? seccion : null;
   viewCategorias.style.display = 'none';
   viewProductos.style.display  = 'flex';
   viewProductos.classList.remove('view-enter');
@@ -327,7 +372,7 @@ async function mostrarVistaProductos(nombre) {
   document.body.classList.add('en-categoria');
   headerActions.style.display  = 'flex';
   const cat = tipoInfo(nombre);
-  headerTitle.innerHTML = `<span class="titulo-icono">${cat.icono}</span>${esc(nombre)}`;
+  headerTitle.innerHTML = `<span class="titulo-icono">${seccionActiva ? iconoSeccion(nombre, seccionActiva) : cat.icono}</span>${esc(nombre)}${seccionActiva && seccionActiva !== SECCION_TODOS ? ` · ${esc(seccionActiva)}` : ''}`;
   filtroInput.value = '';
   filtroMarca.value = '';
   subcatActiva = '';
@@ -382,6 +427,8 @@ async function mostrarVistaProductos(nombre) {
 
 function mostrarVistaCategorias() {
   categoriaActiva = null;
+  seccionActiva = null;
+  document.body.classList.remove('en-cuadros');
   viewProductos.style.display  = 'none';
   viewCategorias.style.display = 'block';
   viewCategorias.classList.remove('view-enter');
@@ -400,7 +447,7 @@ function mostrarVistaCategorias() {
 btnBack.addEventListener('click', () => history.back());
 
 window.addEventListener('popstate', (e) => {
-  if (e.state && e.state.categoria) mostrarVistaProductos(e.state.categoria);
+  if (e.state && e.state.categoria) mostrarVistaProductos(e.state.categoria, e.state.seccion);
   else mostrarVistaCategorias();
 });
 
@@ -475,7 +522,7 @@ const cerrarVentanas = () => document.querySelectorAll('[class*="-overlay"].open
 document.querySelector('[data-nav="inicio"]').addEventListener('click', e => {
   e.preventDefault();
   cerrarVentanas();
-  if (categoriaActiva) history.back();
+  if (categoriaActiva) history.go(-(history.state?.nivel || 1));
   else window.scrollTo({ top: 0, behavior: 'smooth' });
 });
 document.querySelector('[data-nav="buscar"]').addEventListener('click', e => {
@@ -643,9 +690,14 @@ async function agregarSku(sku, alias) {
   if (!r.ok) { mostrarMsg(data.error || 'Error al agregar', 'err'); return false; }
   mostrarMsg('SKU agregado ✓', 'ok');
   subcatActiva = '';
-  skusGuardados.unshift({ sku, alias: alias || null, ...base, tipo: tipoElegido || 'Otros', detalle: null });
+  skusGuardados.unshift({ sku, alias: alias || null, ...base, tipo: tipoElegido || 'Otros',
+    detalle: CUADROS[categoriaActiva] ? (base.categoria === CAT_DV ? CAT_DV : base.subcategoria) : null });
   renderGrid();
   await Promise.all([cargarProducto(sku), cargarStock(sku)]);
+  if (CUADROS[tipoElegido]) { // ya con nombre, el servidor sabe en qué cuadro va
+    const lista = await fetch('/api/skus').then(x => (x.ok ? x.json() : null)).catch(() => null);
+    if (lista) { skusGuardados = lista; renderGrid(); }
+  }
   return true;
 }
 
@@ -737,10 +789,14 @@ function actualizarFiltroMarca(skusCat) {
 
 function renderGrid() {
   if (!categoriaActiva) return;
-  if (categoriaActiva === CAT_CONNECT) { renderSubcats([]); renderGridConnect(); return; }
+  if (categoriaActiva === CAT_CONNECT) { document.body.classList.remove('en-cuadros'); renderSubcats([]); renderGridConnect(); return; }
   const palabras = normalizarTexto(filtroInput.value).trim().split(/\s+/).filter(Boolean);
-  const skusCat  = skusDe(categoriaActiva);
-  renderSubcats(skusCat);
+  const enCuadros = !!CUADROS[categoriaActiva] && !seccionActiva && !palabras.length;
+  document.body.classList.toggle('en-cuadros', enCuadros);
+  if (enCuadros) { renderSubcats([]); renderCuadros(); return; }
+  delete grid.dataset.cuadros;
+  const skusCat  = skusDe(categoriaActiva).filter(s => !seccionActiva || seccionActiva === SECCION_TODOS || (s.detalle || 'Otros') === seccionActiva);
+  renderSubcats(CUADROS[categoriaActiva] ? [] : skusCat);
   actualizarFiltroMarca(skusCat);
   const marcaSeleccionada = filtroMarca.value;
   const precioDe = s => precioOrden(productosCache[s.sku]);
@@ -1403,7 +1459,7 @@ async function buscarProductos(q) {
     el.addEventListener('click', e => {
       if (e.target.closest('.btn-cambiar') || e.target.closest('.btn-vendido') || e.target.closest('.card-link') || e.target.closest('.btn-cuotas') || e.target.closest('.btn-simular') || e.target.closest('.card-cupon-click')) return;
       cerrarBusqueda();
-      abrirCategoria(cat);
+      abrirCategoria(cat, CUADROS[cat] ? skusGuardados.find(s => s.sku === resultados[i].sku)?.detalle : null);
     });
   });
 }
@@ -2834,13 +2890,13 @@ async function cargarResumenGarantias() {
     btnSearchGlobal?.click();
   });
 
-  if (reducido) return;
-
   // Desde otra página, "Buscar" llega como /?buscar=1.
   if (new URLSearchParams(location.search).has('buscar')) {
     history.replaceState(null, '', '/');
     btnSearchGlobal?.click();
   }
+
+  if (reducido) return;
 
   // Onda al presionar botones.
   document.addEventListener('pointerdown', e => {
